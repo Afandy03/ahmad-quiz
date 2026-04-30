@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ร้านของรางวัล — ระบบข้อสอบ</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .my-points-banner {
+      background: linear-gradient(135deg, var(--primary), #a08ee8);
+      border-radius: var(--radius);
+      padding: 24px 28px;
+      color: white;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .banner-pts { font-size: 2.5rem; font-weight: 800; }
+    .banner-sub { font-size: 0.9rem; opacity: 0.85; margin-top: 2px; }
+    .banner-icon { font-size: 3.5rem; opacity: 0.8; }
+    .tabs { display: flex; gap: 4px; background: var(--bg); border-radius: var(--radius-sm); padding: 4px; margin-bottom: 20px; width: fit-content; }
+    .tab-btn { padding: 8px 20px; border-radius: 10px; border: none; background: none; font-family: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; color: var(--text-muted); transition: all 0.18s; }
+    .tab-btn.active { background: white; color: var(--primary); box-shadow: var(--shadow); }
+    .history-item { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+    .history-img { width: 50px; height: 50px; border-radius: 10px; object-fit: cover; background: var(--bg); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; flex-shrink: 0; overflow: hidden; }
+    .history-img img { width: 100%; height: 100%; object-fit: cover; }
+    .status-badge { padding: 3px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
+    .status-pending { background: var(--yellow-light); color: #8a6200; }
+    .status-done { background: var(--green-light); color: var(--green); }
+    .status-rejected { background: var(--red-light); color: var(--red); }
+  </style>
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-text">🎓 ระบบข้อสอบ</div>
+      <div class="logo-sub">เตรียมสอบประจำจังหวัด</div>
+    </div>
+    <div class="sidebar-user">
+      <div class="user-avatar" id="userAvatar">อ</div>
+      <div class="user-info">
+        <div class="name" id="userName">กำลังโหลด...</div>
+        <div class="pts">แต้ม: <span id="userPoints">0</span> 🌟</div>
+      </div>
+    </div>
+    <nav class="nav-section">
+      <div class="nav-label">เมนูหลัก</div>
+      <a class="nav-item" href="/student.html"><span class="nav-icon">🏠</span><span>หน้าหลัก</span></a>
+      <a class="nav-item active" href="/rewards.html"><span class="nav-icon">🎁</span><span>แลกของรางวัล</span></a>
+      <a class="nav-item" href="/leaderboard.html"><span class="nav-icon">🏆</span><span>อันดับ</span></a>
+      <a class="nav-item" href="/stats.html"><span class="nav-icon">📊</span><span>สถิติของฉัน</span></a>
+    </nav>
+    <div class="sidebar-bottom">
+      <button class="nav-item w-full btn" style="background:none;border:none;" onclick="logout()"><span class="nav-icon">🚪</span><span>ออกจากระบบ</span></button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <h1>🎁 ร้านของรางวัล</h1>
+      <p>สะสมแต้มจากการทำข้อสอบแล้วนำมาแลกของที่ชอบ</p>
+    </div>
+
+    <div class="my-points-banner">
+      <div>
+        <div class="banner-sub">แต้มสะสมของคุณ</div>
+        <div class="banner-pts">🌟 <span id="bannerPoints">0</span></div>
+        <div class="banner-sub">แต้มทั้งหมดที่เคยได้: <span id="totalEarned">0</span></div>
+      </div>
+      <div class="banner-icon">🎁</div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="showTab('shop')">🛍️ ร้านค้า</button>
+      <button class="tab-btn" onclick="showTab('history')">📋 ประวัติแลก</button>
+    </div>
+
+    <!-- Shop tab -->
+    <div id="shopTab">
+      <div class="rewards-grid" id="rewardsGrid">
+        <div class="empty-state"><div class="empty-icon">⏳</div><p>กำลังโหลด...</p></div>
+      </div>
+    </div>
+
+    <!-- History tab -->
+    <div id="historyTab" style="display:none;">
+      <div class="card">
+        <div id="historyList">
+          <div class="empty-state"><div class="empty-icon">⏳</div><p>กำลังโหลด...</p></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="toastWrap" class="toast-wrap"></div>
+
+<script src="/js/app.js"></script>
+<script>
+let myPoints = 0;
+
+async function init() {
+  const user = await loadUserInfo();
+  if (!user) return;
+  myPoints = user.points;
+  document.getElementById('bannerPoints').textContent = user.points.toLocaleString();
+  document.getElementById('totalEarned').textContent = (user.total_points_earned || 0).toLocaleString();
+  loadRewards();
+}
+
+async function loadRewards() {
+  const rewards = await api('/api/rewards');
+  const grid = document.getElementById('rewardsGrid');
+  if (rewards.length === 0) {
+    grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">🎁</div><p>ยังไม่มีของรางวัล</p></div>';
+    return;
+  }
+  grid.innerHTML = rewards.map(r => {
+    const canRedeem = myPoints >= r.points_cost && (r.quantity === -1 || r.quantity > 0);
+    const qtyText = r.quantity === -1 ? '∞' : r.quantity;
+    return `
+    <div class="reward-card">
+      <div class="reward-img">
+        ${r.image_path ? `<img src="${r.image_path}" alt="${r.name}">` : '🎁'}
+      </div>
+      <div class="reward-info">
+        <div class="reward-name">${r.name}</div>
+        ${r.description ? `<div class="reward-desc">${r.description}</div>` : ''}
+        <div class="text-sm text-muted mb-16" style="margin-bottom:8px;">เหลือ: ${qtyText} ชิ้น</div>
+        <div class="reward-cost">
+          <span class="cost-badge">🌟 ${r.points_cost.toLocaleString()}</span>
+          <button class="btn-redeem" ${canRedeem ? '' : 'disabled'} onclick="redeemReward(${r.id}, '${r.name}', ${r.points_cost})">
+            ${canRedeem ? 'แลก!' : (myPoints < r.points_cost ? 'แต้มไม่พอ' : 'หมดแล้ว')}
+          </button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function redeemReward(id, name, cost) {
+  const ok = await confirm2(`แลก "${name}" ใช้ 🌟 ${cost.toLocaleString()} แต้ม?`);
+  if (!ok) return;
+  try {
+    const data = await api(`/api/rewards/${id}/redeem`, { method: 'POST' });
+    myPoints = data.currentPoints;
+    document.getElementById('bannerPoints').textContent = myPoints.toLocaleString();
+    document.getElementById('userPoints').textContent = myPoints.toLocaleString();
+    toast(`แลก "${name}" สำเร็จ! 🎉`, 'success');
+    loadRewards();
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+async function loadHistory() {
+  const list = await api('/api/redemptions');
+  const el = document.getElementById('historyList');
+  if (list.length === 0) {
+    el.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><p>ยังไม่มีประวัติการแลก</p></div>';
+    return;
+  }
+  const statusMap = { pending: ['รอรับ','status-pending'], done: ['รับแล้ว','status-done'], rejected: ['ไม่อนุมัติ','status-rejected'] };
+  el.innerHTML = list.map(r => {
+    const [statusText, statusClass] = statusMap[r.status] || ['รอรับ','status-pending'];
+    return `
+    <div class="history-item">
+      <div class="history-img">
+        ${r.image_path ? `<img src="${r.image_path}">` : '🎁'}
+      </div>
+      <div style="flex:1;">
+        <div style="font-weight:700;">${r.reward_name}</div>
+        <div class="text-sm text-muted">${formatDateTime(r.redeemed_at)}</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-weight:700;color:var(--red);">-🌟 ${r.points_spent.toLocaleString()}</div>
+        <span class="status-badge ${statusClass}">${statusText}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function showTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', (tab==='shop'&&i===0)||(tab==='history'&&i===1)));
+  document.getElementById('shopTab').style.display = tab === 'shop' ? 'block' : 'none';
+  document.getElementById('historyTab').style.display = tab === 'history' ? 'block' : 'none';
+  if (tab === 'history') loadHistory();
+}
+
+init();
+</script>
+</body>
+</html>

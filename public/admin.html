@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Panel — ระบบข้อสอบ</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .sidebar .nav-item.active { background: var(--orange); }
+    .sidebar .nav-item:hover:not(.active) { background: var(--orange-light); color: var(--orange); }
+    .sidebar .sidebar-logo .logo-text { color: var(--orange); }
+
+    .img-preview { width: 80px; height: 80px; border-radius: 10px; object-fit: cover; border: 2px solid var(--border); display: none; }
+    .img-placeholder { width: 80px; height: 80px; border-radius: 10px; background: var(--bg); border: 2px dashed var(--border); display: flex; align-items: center; justify-content: center; font-size: 1.8rem; cursor: pointer; }
+
+    .page-section { display: none; }
+    .page-section.active { display: block; }
+
+    /* Quiz Sets */
+    .set-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+    .set-card {
+      background: white; border-radius: var(--radius); padding: 18px;
+      border: 2px solid var(--border); box-shadow: var(--shadow);
+      transition: border-color 0.2s;
+    }
+    .set-card:hover { border-color: var(--primary); }
+    .set-card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .set-num { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.9rem; color: white; flex-shrink: 0; }
+    .set-card-name { font-weight: 700; font-size: 0.95rem; }
+    .set-card-meta { font-size: 0.78rem; color: var(--text-muted); margin-bottom: 10px; display: flex; gap: 10px; flex-wrap: wrap; }
+    .set-card-actions { display: flex; gap: 6px; }
+
+    .q-img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); }
+    .option-inputs .option-row { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+    .option-row input[type="radio"] { width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; flex-shrink: 0; }
+    .option-row .opt-letter { font-size: 0.8rem; font-weight: 700; color: var(--text-muted); width: 14px; flex-shrink: 0; }
+    .option-row input[type="text"] { flex: 1; }
+
+    .subject-group { margin-bottom: 28px; }
+    .subject-group-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 2px solid var(--border); }
+    .subject-group-header .sg-icon { font-size: 1.5rem; }
+    .subject-group-header .sg-name { font-size: 1rem; font-weight: 800; }
+    .subject-group-header .sg-count { font-size: 0.8rem; color: var(--text-muted); }
+
+    .status-badge { padding: 3px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
+    .status-pending { background: var(--yellow-light); color: #8a6200; }
+    .status-done { background: var(--green-light); color: var(--green); }
+    .status-rejected { background: var(--red-light); color: var(--red); }
+
+    .filter-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+    .filter-bar select, .filter-bar input { padding: 8px 12px; border: 2px solid var(--border); border-radius: 10px; font-family: inherit; font-size: 0.88rem; background: white; }
+    .filter-bar select:focus, .filter-bar input:focus { outline: none; border-color: var(--primary); }
+  </style>
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-text">⚙️ Admin Panel</div>
+      <div class="logo-sub">จัดการระบบข้อสอบ</div>
+    </div>
+    <div class="sidebar-user">
+      <div class="user-avatar" id="userAvatar" style="background:var(--orange);">A</div>
+      <div class="user-info">
+        <div class="name" id="userName">Admin</div>
+        <div class="pts" style="color:var(--orange);">ผู้ดูแลระบบ</div>
+      </div>
+    </div>
+    <nav class="nav-section">
+      <div class="nav-label">ภาพรวม</div>
+      <a class="nav-item" href="#" onclick="showSection('dashboard',this)"><span class="nav-icon">📊</span><span>Dashboard</span></a>
+      <div class="nav-label">จัดการ</div>
+      <a class="nav-item active" href="#" onclick="showSection('questions',this)"><span class="nav-icon">📝</span><span>ข้อสอบ</span></a>
+      <a class="nav-item" href="#" onclick="showSection('quizsets',this)"><span class="nav-icon">📦</span><span>ชุดข้อสอบ</span></a>
+      <a class="nav-item" href="#" onclick="showSection('subjects',this)"><span class="nav-icon">📚</span><span>วิชา</span></a>
+      <a class="nav-item" href="#" onclick="showSection('rewards',this)"><span class="nav-icon">🎁</span><span>ของรางวัล</span></a>
+      <a class="nav-item" href="#" onclick="showSection('students',this)"><span class="nav-icon">👦</span><span>นักเรียน</span></a>
+      <a class="nav-item" href="#" onclick="showSection('redemptions',this)"><span class="nav-icon">📋</span><span>คำขอแลก</span></a>
+    </nav>
+    <div class="sidebar-bottom">
+      <button class="nav-item w-full btn" style="background:none;border:none;" onclick="logout()">
+        <span class="nav-icon">🚪</span><span>ออกจากระบบ</span>
+      </button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+
+    <!-- ===== DASHBOARD ===== -->
+    <div class="page-section" id="sec-dashboard">
+      <div class="page-header">
+        <h1>📊 Dashboard</h1>
+        <p>ภาพรวมระบบข้อสอบทั้งหมด</p>
+      </div>
+      <div class="stat-grid" id="dashStats">
+        <div class="stat-card"><div class="stat-icon">👦</div><div class="stat-num" id="dStudents">—</div><div class="stat-label">นักเรียนทั้งหมด</div></div>
+        <div class="stat-card"><div class="stat-icon">❓</div><div class="stat-num" id="dQuestions">—</div><div class="stat-label">ข้อสอบทั้งหมด</div></div>
+        <div class="stat-card"><div class="stat-icon">📦</div><div class="stat-num" id="dSets">—</div><div class="stat-label">ชุดข้อสอบ</div></div>
+        <div class="stat-card"><div class="stat-icon">📝</div><div class="stat-num" id="dSessions">—</div><div class="stat-label">รอบที่ทำทั้งหมด</div></div>
+        <div class="stat-card"><div class="stat-icon">✅</div><div class="stat-num" id="dCorrect" style="color:var(--green);">—</div><div class="stat-label">ตอบถูกทั้งหมด</div></div>
+        <div class="stat-card"><div class="stat-icon">🎁</div><div class="stat-num" id="dRedemptions">—</div><div class="stat-label">คำขอแลกของรางวัล</div></div>
+      </div>
+
+      <div style="margin-top:24px;">
+        <div style="font-size:1rem;font-weight:800;margin-bottom:14px;">🏆 อันดับนักเรียน (แต้มสะสม)</div>
+        <div class="card" style="padding:0;overflow:hidden;">
+          <table class="data-table">
+            <thead><tr><th>อันดับ</th><th>นักเรียน</th><th>แต้มสะสม</th><th>แต้มคงเหลือ</th><th>รอบที่ทำ</th></tr></thead>
+            <tbody id="dashLeaderboard"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== QUESTIONS ===== -->
+    <div class="page-section active" id="sec-questions">
+      <div class="page-header flex-between">
+        <div><h1>📝 จัดการข้อสอบ</h1><p>เพิ่ม แก้ไข ลบข้อสอบ</p></div>
+        <button class="btn btn-primary" onclick="openAddQuestion()">+ เพิ่มข้อสอบ</button>
+      </div>
+      <div class="filter-bar">
+        <label style="font-weight:600;font-size:0.88rem;">กรองวิชา:</label>
+        <select id="filterSubject" onchange="onFilterSubjectChange()">
+          <option value="">ทุกวิชา</option>
+        </select>
+        <label style="font-weight:600;font-size:0.88rem;">ชุด:</label>
+        <select id="filterSet" onchange="loadQuestions()">
+          <option value="">ทุกชุด</option>
+        </select>
+      </div>
+      <div class="card" style="overflow-x:auto;">
+        <table class="data-table">
+          <thead><tr><th>รูป</th><th>คำถาม</th><th>วิชา</th><th>ชุด</th><th>ระดับ</th><th>คะแนน</th><th>สถานะ</th><th>จัดการ</th></tr></thead>
+          <tbody id="questionsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ===== QUIZ SETS ===== -->
+    <div class="page-section" id="sec-quizsets">
+      <div class="page-header flex-between">
+        <div><h1>📦 ชุดข้อสอบ</h1><p>เพิ่มชุดข้อสอบภายใต้แต่ละวิชา</p></div>
+        <button class="btn btn-primary" onclick="openAddSet()">+ เพิ่มชุดข้อสอบ</button>
+      </div>
+      <div id="setsContent">
+        <div class="empty-state"><div class="empty-icon">⏳</div><p>กำลังโหลด...</p></div>
+      </div>
+    </div>
+
+    <!-- ===== SUBJECTS ===== -->
+    <div class="page-section" id="sec-subjects">
+      <div class="page-header flex-between">
+        <div><h1>📚 จัดการวิชา</h1><p>เพิ่มและแก้ไขวิชา</p></div>
+        <button class="btn btn-primary" onclick="openAddSubject()">+ เพิ่มวิชา</button>
+      </div>
+      <div class="card" style="overflow-x:auto;">
+        <table class="data-table">
+          <thead><tr><th>ไอคอน</th><th>ชื่อวิชา</th><th>สี</th><th>รายละเอียด</th><th>สถานะ</th><th>จัดการ</th></tr></thead>
+          <tbody id="subjectsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ===== REWARDS ===== -->
+    <div class="page-section" id="sec-rewards">
+      <div class="page-header flex-between">
+        <div><h1>🎁 จัดการของรางวัล</h1><p>เพิ่มของรางวัลให้น้องแลก</p></div>
+        <button class="btn btn-primary" onclick="openAddReward()">+ เพิ่มของรางวัล</button>
+      </div>
+      <div class="rewards-grid" id="adminRewardsGrid"></div>
+    </div>
+
+    <!-- ===== STUDENTS ===== -->
+    <div class="page-section" id="sec-students">
+      <div class="page-header flex-between">
+        <div><h1>👦 จัดการนักเรียน</h1></div>
+        <button class="btn btn-primary" onclick="openAddStudent()">+ เพิ่มนักเรียน</button>
+      </div>
+      <div class="card" style="overflow-x:auto;">
+        <table class="data-table">
+          <thead><tr><th>ชื่อ</th><th>Username</th><th>แต้ม</th><th>แต้มสะสม</th><th>วันที่สมัคร</th><th>จัดการ</th></tr></thead>
+          <tbody id="studentsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ===== REDEMPTIONS ===== -->
+    <div class="page-section" id="sec-redemptions">
+      <div class="page-header">
+        <h1>📋 คำขอแลกของรางวัล</h1>
+        <p>อนุมัติหรือปฏิเสธคำขอแลกของ</p>
+      </div>
+      <div class="card" style="overflow-x:auto;">
+        <table class="data-table">
+          <thead><tr><th>ของรางวัล</th><th>นักเรียน</th><th>แต้ม</th><th>วันที่</th><th>สถานะ</th><th>จัดการ</th></tr></thead>
+          <tbody id="redemptionsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ===== MODAL: Add/Edit Question ===== -->
+<div class="modal-overlay" id="modalQuestion">
+  <div class="modal-box" style="max-width:700px;">
+    <div class="modal-header">
+      <h2 id="modalQTitle">เพิ่มข้อสอบ</h2>
+      <button class="modal-close" onclick="closeModal('modalQuestion')">✕</button>
+    </div>
+    <form id="questionForm" onsubmit="submitQuestion(event)">
+      <input type="hidden" id="qId">
+      <div class="form-grid">
+        <div class="form-field">
+          <label>วิชา *</label>
+          <select id="qSubject" required onchange="loadSetsForQuestion()">
+            <option value="">— เลือกวิชา —</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>ชุดข้อสอบ *</label>
+          <select id="qSet" required>
+            <option value="">— เลือกชุดก่อน —</option>
+          </select>
+        </div>
+        <div class="form-field full">
+          <label>คำถาม *</label>
+          <textarea id="qText" rows="3" required placeholder="พิมพ์คำถาม..."></textarea>
+        </div>
+        <div class="form-field full">
+          <label>รูปภาพโจทย์ (ถ้ามี)</label>
+          <div class="flex-row">
+            <div class="img-placeholder" id="qImgPlaceholder" onclick="document.getElementById('qImage').click()">🖼️</div>
+            <img id="qImgPreview" class="img-preview" alt="">
+            <input type="file" id="qImage" accept="image/*" style="display:none;" onchange="previewImg(this,'qImgPreview','qImgPlaceholder')">
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <button type="button" class="btn btn-sm" onclick="document.getElementById('qImage').click()">เลือกรูป</button>
+              <button type="button" class="btn btn-sm btn-danger" onclick="clearImg('qImage','qImgPreview','qImgPlaceholder')">ลบรูป</button>
+            </div>
+          </div>
+        </div>
+        <div class="form-field full">
+          <label>ตัวเลือก — ✅ คลิกวงกลมซ้ายเพื่อเลือกคำตอบที่ถูกต้อง</label>
+          <div class="option-inputs">
+            <div class="option-row"><input type="radio" name="qCorrect" value="0" checked><span class="opt-letter">ก</span><input type="text" id="opt0" placeholder="ตัวเลือก ก" required></div>
+            <div class="option-row"><input type="radio" name="qCorrect" value="1"><span class="opt-letter">ข</span><input type="text" id="opt1" placeholder="ตัวเลือก ข" required></div>
+            <div class="option-row"><input type="radio" name="qCorrect" value="2"><span class="opt-letter">ค</span><input type="text" id="opt2" placeholder="ตัวเลือก ค" required></div>
+            <div class="option-row"><input type="radio" name="qCorrect" value="3"><span class="opt-letter">ง</span><input type="text" id="opt3" placeholder="ตัวเลือก ง" required></div>
+          </div>
+        </div>
+        <div class="form-field full">
+          <label>คำอธิบายเฉลย (แสดงหลังตอบ)</label>
+          <textarea id="qExplanation" rows="2" placeholder="อธิบายว่าทำไมถึงตอบแบบนี้..."></textarea>
+        </div>
+        <div class="form-field">
+          <label>แต้มเมื่อตอบถูก</label>
+          <input type="number" id="qPtsCorrect" value="5" min="1" max="100">
+        </div>
+        <div class="form-field">
+          <label>แต้มเมื่อตอบผิด (ติดลบ)</label>
+          <input type="number" id="qPtsWrong" value="-2" max="0" min="-100">
+        </div>
+        <div class="form-field">
+          <label>เวลาอ่านขั้นต่ำ (วินาที)</label>
+          <input type="number" id="qMinTime" value="5" min="3" max="120">
+        </div>
+        <div class="form-field">
+          <label>ระดับความยาก</label>
+          <select id="qDifficulty">
+            <option value="easy">ง่าย</option>
+            <option value="medium" selected>ปานกลาง</option>
+            <option value="hard">ยาก</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" onclick="closeModal('modalQuestion')">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary">💾 บันทึก</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===== MODAL: Add/Edit Quiz Set ===== -->
+<div class="modal-overlay" id="modalSet">
+  <div class="modal-box" style="max-width:460px;">
+    <div class="modal-header">
+      <h2 id="modalSetTitle">เพิ่มชุดข้อสอบ</h2>
+      <button class="modal-close" onclick="closeModal('modalSet')">✕</button>
+    </div>
+    <form id="setForm" onsubmit="submitSet(event)">
+      <input type="hidden" id="setId">
+      <div class="form-grid">
+        <div class="form-field full">
+          <label>วิชา *</label>
+          <select id="setSubject" required></select>
+        </div>
+        <div class="form-field full">
+          <label>ชื่อชุด *</label>
+          <input type="text" id="setName" required placeholder="เช่น ชุดที่ 1, บทที่ 3, เรื่องเศษส่วน">
+        </div>
+        <div class="form-field full">
+          <label>รายละเอียด</label>
+          <textarea id="setDesc" rows="2" placeholder="อธิบายเนื้อหาในชุดนี้..."></textarea>
+        </div>
+        <div class="form-field full">
+          <label>คูลดาวน์หลังทำเสร็จ (ชั่วโมง)</label>
+          <input type="number" id="setCooldown" value="24" min="1" max="168">
+          <span class="text-sm text-muted" style="margin-top:4px;">1 = 1 ชม. | 24 = 1 วัน | 168 = 1 สัปดาห์</span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" onclick="closeModal('modalSet')">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary">💾 บันทึก</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===== MODAL: Add/Edit Subject ===== -->
+<div class="modal-overlay" id="modalSubject">
+  <div class="modal-box" style="max-width:480px;">
+    <div class="modal-header">
+      <h2 id="modalSTitle">เพิ่มวิชา</h2>
+      <button class="modal-close" onclick="closeModal('modalSubject')">✕</button>
+    </div>
+    <form id="subjectForm" onsubmit="submitSubject(event)">
+      <input type="hidden" id="sId">
+      <div class="form-grid">
+        <div class="form-field">
+          <label>ชื่อวิชา *</label>
+          <input type="text" id="sName" required placeholder="เช่น คณิตศาสตร์">
+        </div>
+        <div class="form-field">
+          <label>ไอคอน (Emoji)</label>
+          <input type="text" id="sIcon" placeholder="🔢" maxlength="4">
+        </div>
+        <div class="form-field">
+          <label>สีหลัก</label>
+          <input type="color" id="sColor" value="#7c6fc4">
+        </div>
+        <div class="form-field">
+          <label>สีพื้นหลัง</label>
+          <input type="color" id="sBgColor" value="#ede9f7">
+        </div>
+        <div class="form-field full">
+          <label>รายละเอียด</label>
+          <textarea id="sDesc" rows="2" placeholder="อธิบายเนื้อหาวิชา..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" onclick="closeModal('modalSubject')">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary">💾 บันทึก</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===== MODAL: Add/Edit Reward ===== -->
+<div class="modal-overlay" id="modalReward">
+  <div class="modal-box" style="max-width:460px;">
+    <div class="modal-header">
+      <h2 id="modalRTitle">เพิ่มของรางวัล</h2>
+      <button class="modal-close" onclick="closeModal('modalReward')">✕</button>
+    </div>
+    <form id="rewardForm" onsubmit="submitReward(event)">
+      <input type="hidden" id="rId">
+      <div class="form-grid">
+        <div class="form-field full">
+          <label>รูปภาพ</label>
+          <div class="flex-row">
+            <div class="img-placeholder" id="rImgPlaceholder" onclick="document.getElementById('rImage').click()">🎁</div>
+            <img id="rImgPreview" class="img-preview" alt="">
+            <input type="file" id="rImage" accept="image/*" style="display:none;" onchange="previewImg(this,'rImgPreview','rImgPlaceholder')">
+            <button type="button" class="btn btn-sm" onclick="document.getElementById('rImage').click()">เลือกรูป</button>
+          </div>
+        </div>
+        <div class="form-field full">
+          <label>ชื่อของรางวัล *</label>
+          <input type="text" id="rName" required placeholder="เช่น ไอศกรีม 1 แท่ง">
+        </div>
+        <div class="form-field full">
+          <label>รายละเอียด</label>
+          <textarea id="rDesc" rows="2" placeholder="อธิบายของรางวัล..."></textarea>
+        </div>
+        <div class="form-field">
+          <label>แต้มที่ต้องใช้ *</label>
+          <input type="number" id="rCost" required min="1" placeholder="100">
+        </div>
+        <div class="form-field">
+          <label>จำนวน (-1 = ไม่จำกัด)</label>
+          <input type="number" id="rQty" value="-1" min="-1">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" onclick="closeModal('modalReward')">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary">💾 บันทึก</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===== MODAL: Add Student ===== -->
+<div class="modal-overlay" id="modalStudent">
+  <div class="modal-box" style="max-width:380px;">
+    <div class="modal-header">
+      <h2>เพิ่มนักเรียน</h2>
+      <button class="modal-close" onclick="closeModal('modalStudent')">✕</button>
+    </div>
+    <form id="studentForm" onsubmit="submitStudent(event)">
+      <div class="form-grid">
+        <div class="form-field full">
+          <label>ชื่อที่แสดง *</label>
+          <input type="text" id="stName" required placeholder="เช่น อะหมัด">
+        </div>
+        <div class="form-field full">
+          <label>Username *</label>
+          <input type="text" id="stUser" required placeholder="เช่น ahmad">
+        </div>
+        <div class="form-field full">
+          <label>รหัสผ่าน *</label>
+          <input type="password" id="stPass" required placeholder="อย่างน้อย 6 ตัว" minlength="6">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" onclick="closeModal('modalStudent')">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary">💾 บันทึก</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="toastWrap" class="toast-wrap"></div>
+<script src="/js/app.js"></script>
+<script>
+let allSubjects = [];
+let allSets = [];
+
+async function init() {
+  const user = await loadUserInfo();
+  if (!user || user.role !== 'admin') { window.location.href = '/'; return; }
+  await refreshMeta();
+  loadQuestions();
+}
+
+async function refreshMeta() {
+  [allSubjects, allSets] = await Promise.all([
+    api('/api/subjects/all'),
+    api('/api/quizsets')
+  ]);
+  populateSubjectSelects();
+}
+
+function populateSubjectSelects() {
+  const opts = allSubjects.map(s => `<option value="${s.id}">${s.icon} ${s.name}</option>`).join('');
+  const blank = '<option value="">— เลือกวิชา —</option>';
+  ['filterSubject','qSubject','setSubject','sId'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el || el.tagName !== 'SELECT') return;
+    if (id === 'filterSubject') el.innerHTML = '<option value="">ทุกวิชา</option>' + opts;
+    else if (id === 'setSubject') el.innerHTML = opts;
+    else el.innerHTML = blank + opts;
+  });
+}
+
+function showSection(name, linkEl) {
+  document.querySelectorAll('.page-section').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  document.getElementById(`sec-${name}`).classList.add('active');
+  if (linkEl) linkEl.classList.add('active');
+  const loaders = {
+    dashboard: loadDashboard,
+    questions: loadQuestions,
+    quizsets: loadSets,
+    subjects: loadSubjects,
+    rewards: loadAdminRewards,
+    students: loadStudents,
+    redemptions: loadRedemptions
+  };
+  if (loaders[name]) loaders[name]();
+  return false;
+}
+
+// ===== QUESTIONS =====
+async function onFilterSubjectChange() {
+  const subjectId = document.getElementById('filterSubject').value;
+  const setEl = document.getElementById('filterSet');
+  if (subjectId) {
+    const sets = allSets.filter(s => s.subject_id == subjectId);
+    setEl.innerHTML = '<option value="">ทุกชุด</option>' + sets.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+  } else {
+    setEl.innerHTML = '<option value="">ทุกชุด</option>';
+  }
+  loadQuestions();
+}
+
+async function loadQuestions() {
+  const subjectId = document.getElementById('filterSubject').value;
+  const setId = document.getElementById('filterSet').value;
+  let url = '/api/questions';
+  const params = new URLSearchParams();
+  if (subjectId) params.set('subject_id', subjectId);
+  if (setId) params.set('quiz_set_id', setId);
+  if (params.toString()) url += '?' + params.toString();
+
+  const questions = await api(url);
+  const diffMap = { easy:'badge-easy', medium:'badge-medium', hard:'badge-hard' };
+  const diffTh = { easy:'ง่าย', medium:'ปานกลาง', hard:'ยาก' };
+
+  document.getElementById('questionsBody').innerHTML = questions.length === 0
+    ? '<tr><td colspan="8"><div class="empty-state"><div class="empty-icon">📭</div><p>ยังไม่มีข้อสอบ</p></div></td></tr>'
+    : questions.map(q => `
+      <tr>
+        <td>${q.image_path ? `<img src="${q.image_path}" class="q-img">` : '—'}</td>
+        <td style="max-width:260px;"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:250px;">${q.question_text}</div></td>
+        <td class="text-sm">${q.subject_name}</td>
+        <td class="text-sm">${q.quiz_set_name ? `<span class="tag">${q.quiz_set_name}</span>` : '<span style="color:#ccc;">—</span>'}</td>
+        <td><span class="badge ${diffMap[q.difficulty]||'badge-medium'}">${diffTh[q.difficulty]}</span></td>
+        <td class="text-sm"><span style="color:var(--green);">+${q.points_correct}</span> / <span style="color:var(--red);">${q.points_wrong}</span></td>
+        <td><span class="badge ${q.is_active?'badge-easy':'badge-hard'}">${q.is_active?'เปิด':'ปิด'}</span></td>
+        <td>
+          <div class="flex-row">
+            <button class="btn btn-sm btn-outline" onclick="editQuestion(${q.id})">แก้ไข</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteQuestion(${q.id})">ลบ</button>
+          </div>
+        </td>
+      </tr>`).join('');
+}
+
+function openAddQuestion() {
+  document.getElementById('modalQTitle').textContent = 'เพิ่มข้อสอบ';
+  document.getElementById('qId').value = '';
+  document.getElementById('qSubject').value = '';
+  document.getElementById('qSet').innerHTML = '<option value="">— เลือกวิชาก่อน —</option>';
+  document.getElementById('qText').value = '';
+  document.getElementById('qExplanation').value = '';
+  document.getElementById('qPtsCorrect').value = 5;
+  document.getElementById('qPtsWrong').value = -2;
+  document.getElementById('qMinTime').value = 5;
+  document.getElementById('qDifficulty').value = 'medium';
+  ['opt0','opt1','opt2','opt3'].forEach(id => document.getElementById(id).value = '');
+  document.querySelectorAll('input[name="qCorrect"]')[0].checked = true;
+  clearImg('qImage','qImgPreview','qImgPlaceholder');
+  openModal('modalQuestion');
+}
+
+async function loadSetsForQuestion() {
+  const subjectId = document.getElementById('qSubject').value;
+  const setEl = document.getElementById('qSet');
+  if (!subjectId) { setEl.innerHTML = '<option value="">— เลือกวิชาก่อน —</option>'; return; }
+  const sets = await api(`/api/quizsets/subject/${subjectId}`);
+  setEl.innerHTML = sets.length
+    ? sets.map(s => `<option value="${s.id}">${s.name}</option>`).join('')
+    : '<option value="">ยังไม่มีชุดข้อสอบในวิชานี้</option>';
+}
+
+async function editQuestion(id) {
+  const all = await api('/api/questions');
+  const q = all.find(x => x.id === id);
+  if (!q) return;
+  document.getElementById('modalQTitle').textContent = 'แก้ไขข้อสอบ';
+  document.getElementById('qId').value = q.id;
+  document.getElementById('qSubject').value = q.subject_id;
+  await loadSetsForQuestion();
+  document.getElementById('qSet').value = q.quiz_set_id || '';
+  document.getElementById('qText').value = q.question_text;
+  document.getElementById('qExplanation').value = q.explanation || '';
+  document.getElementById('qPtsCorrect').value = q.points_correct;
+  document.getElementById('qPtsWrong').value = q.points_wrong;
+  document.getElementById('qMinTime').value = q.min_answer_seconds;
+  document.getElementById('qDifficulty').value = q.difficulty;
+  const opts = JSON.parse(q.options);
+  opts.forEach((o, i) => { const el = document.getElementById(`opt${i}`); if (el) el.value = o; });
+  document.querySelectorAll('input[name="qCorrect"]').forEach((r, i) => r.checked = i === q.correct_answer);
+  if (q.image_path) {
+    document.getElementById('qImgPreview').src = q.image_path;
+    document.getElementById('qImgPreview').style.display = 'block';
+    document.getElementById('qImgPlaceholder').style.display = 'none';
+  } else {
+    clearImg('qImage','qImgPreview','qImgPlaceholder');
+  }
+  openModal('modalQuestion');
+}
+
+async function submitQuestion(e) {
+  e.preventDefault();
+  const id = document.getElementById('qId').value;
+  const opts = ['opt0','opt1','opt2','opt3'].map(i => document.getElementById(i).value).filter(v => v.trim());
+  if (opts.length < 2) { toast('กรุณาใส่ตัวเลือกอย่างน้อย 2 ข้อ', 'error'); return; }
+  const correct = parseInt(document.querySelector('input[name="qCorrect"]:checked').value);
+  const subjectId = document.getElementById('qSubject').value;
+  const setId = document.getElementById('qSet').value;
+  if (!setId) { toast('กรุณาเลือกชุดข้อสอบ', 'error'); return; }
+
+  const fd = new FormData();
+  fd.append('subject_id', subjectId);
+  fd.append('quiz_set_id', setId);
+  fd.append('question_text', document.getElementById('qText').value);
+  fd.append('options', JSON.stringify(opts));
+  fd.append('correct_answer', correct);
+  fd.append('explanation', document.getElementById('qExplanation').value);
+  fd.append('points_correct', document.getElementById('qPtsCorrect').value);
+  fd.append('points_wrong', document.getElementById('qPtsWrong').value);
+  fd.append('min_answer_seconds', document.getElementById('qMinTime').value);
+  fd.append('difficulty', document.getElementById('qDifficulty').value);
+  fd.append('is_active', 1);
+  const imgFile = document.getElementById('qImage').files[0];
+  if (imgFile) fd.append('image', imgFile);
+
+  try {
+    if (id) await apiForm(`/api/questions/${id}`, fd, 'PUT');
+    else await apiForm('/api/questions', fd, 'POST');
+    toast(id ? 'แก้ไขข้อสอบแล้ว ✓' : 'เพิ่มข้อสอบแล้ว ✓', 'success');
+    closeModal('modalQuestion');
+    await refreshMeta();
+    loadQuestions();
+  } catch(err) { toast(err.message, 'error'); }
+}
+
+async function deleteQuestion(id) {
+  if (!await confirm2('ลบข้อสอบนี้?')) return;
+  await api(`/api/questions/${id}`, { method: 'DELETE' });
+  toast('ลบข้อสอบแล้ว', 'success');
+  loadQuestions();
+}
+
+// ===== QUIZ SETS =====
+async function loadSets() {
+  allSets = await api('/api/quizsets');
+  const container = document.getElementById('setsContent');
+
+  if (allSets.length === 0) {
+    container.innerHTML = `<div class="card"><div class="empty-state"><div class="empty-icon">📦</div><p>ยังไม่มีชุดข้อสอบ<br><button class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="openAddSet()">+ เพิ่มชุดแรก</button></p></div></div>`;
+    return;
+  }
+
+  // Group by subject
+  const grouped = {};
+  allSets.forEach(s => {
+    if (!grouped[s.subject_id]) grouped[s.subject_id] = { name: s.subject_name, icon: s.subject_icon, sets: [] };
+    grouped[s.subject_id].sets.push(s);
+  });
+
+  container.innerHTML = Object.entries(grouped).map(([sid, g]) => `
+    <div class="subject-group">
+      <div class="subject-group-header">
+        <span class="sg-icon">${g.icon}</span>
+        <span class="sg-name">${g.name}</span>
+        <span class="sg-count">${g.sets.length} ชุด</span>
+        <button class="btn btn-sm btn-primary" style="margin-left:auto;" onclick="openAddSet(${sid})">+ เพิ่มชุด</button>
+      </div>
+      <div class="set-grid">
+        ${g.sets.map((s, i) => `
+          <div class="set-card">
+            <div class="set-card-header">
+              <div class="set-num" style="background:${getSetColor(i)};">${i+1}</div>
+              <div>
+                <div class="set-card-name">${s.name}</div>
+                <div style="font-size:0.75rem;color:var(--text-muted);">${s.description || '—'}</div>
+              </div>
+            </div>
+            <div class="set-card-meta">
+              <span>📝 ${s.question_count} ข้อ</span>
+              <span>⏰ ${s.cooldown_hours} ชม.</span>
+              <span class="${s.is_active ? 'text-sm' : 'text-muted text-sm'}">${s.is_active ? '✅ เปิด' : '❌ ปิด'}</span>
+            </div>
+            <div class="set-card-actions">
+              <button class="btn btn-sm btn-outline" onclick="editSet(${s.id})">แก้ไข</button>
+              <button class="btn btn-sm btn-primary btn-sm" onclick="addQuestionToSet(${sid}, ${s.id})" style="font-size:0.75rem;">+ เพิ่มข้อ</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteSet(${s.id})">ลบ</button>
+            </div>
+          </div>`).join('')}
+      </div>
+    </div>`).join('');
+}
+
+function getSetColor(i) {
+  const colors = ['#7c6fc4','#e07b54','#5bb85b','#4a90d9','#9b59b6','#e74c3c','#f39c12'];
+  return colors[i % colors.length];
+}
+
+function openAddSet(presetSubjectId) {
+  document.getElementById('modalSetTitle').textContent = 'เพิ่มชุดข้อสอบ';
+  document.getElementById('setId').value = '';
+  document.getElementById('setSubject').innerHTML = allSubjects.map(s => `<option value="${s.id}">${s.icon} ${s.name}</option>`).join('');
+  if (presetSubjectId) document.getElementById('setSubject').value = presetSubjectId;
+  document.getElementById('setName').value = '';
+  document.getElementById('setDesc').value = '';
+  document.getElementById('setCooldown').value = 24;
+  openModal('modalSet');
+}
+
+function editSet(id) {
+  const s = allSets.find(x => x.id === id);
+  if (!s) return;
+  document.getElementById('modalSetTitle').textContent = 'แก้ไขชุดข้อสอบ';
+  document.getElementById('setId').value = s.id;
+  document.getElementById('setSubject').innerHTML = allSubjects.map(sub => `<option value="${sub.id}">${sub.icon} ${sub.name}</option>`).join('');
+  document.getElementById('setSubject').value = s.subject_id;
+  document.getElementById('setName').value = s.name;
+  document.getElementById('setDesc').value = s.description || '';
+  document.getElementById('setCooldown').value = s.cooldown_hours;
+  openModal('modalSet');
+}
+
+async function submitSet(e) {
+  e.preventDefault();
+  const id = document.getElementById('setId').value;
+  const body = {
+    subject_id: document.getElementById('setSubject').value,
+    name: document.getElementById('setName').value,
+    description: document.getElementById('setDesc').value,
+    cooldown_hours: parseInt(document.getElementById('setCooldown').value)
+  };
+  try {
+    if (id) await api(`/api/quizsets/${id}`, { method: 'PUT', body: JSON.stringify({ ...body, is_active: 1 }) });
+    else await api('/api/quizsets', { method: 'POST', body: JSON.stringify(body) });
+    toast(id ? 'แก้ไขชุดแล้ว ✓' : 'เพิ่มชุดแล้ว ✓', 'success');
+    closeModal('modalSet');
+    await refreshMeta();
+    loadSets();
+  } catch(err) { toast(err.message, 'error'); }
+}
+
+async function deleteSet(id) {
+  if (!await confirm2('ลบชุดข้อสอบนี้? ข้อสอบในชุดจะถูก unlink แต่ไม่ถูกลบ')) return;
+  await api(`/api/quizsets/${id}`, { method: 'DELETE' });
+  toast('ลบชุดแล้ว', 'success');
+  await refreshMeta();
+  loadSets();
+}
+
+function addQuestionToSet(subjectId, setId) {
+  // Open question modal with preset subject+set
+  openAddQuestion();
+  setTimeout(() => {
+    document.getElementById('qSubject').value = subjectId;
+    loadSetsForQuestion().then(() => {
+      document.getElementById('qSet').value = setId;
+    });
+  }, 50);
+}
+
+// ===== SUBJECTS =====
+async function loadSubjects() {
+  allSubjects = await api('/api/subjects/all');
+  document.getElementById('subjectsBody').innerHTML = allSubjects.map(s => `
+    <tr>
+      <td style="font-size:1.5rem;">${s.icon}</td>
+      <td><strong>${s.name}</strong></td>
+      <td><div style="display:flex;gap:8px;align-items:center;"><div style="width:20px;height:20px;border-radius:50%;background:${s.color};border:1px solid #ddd;"></div><span class="text-sm">${s.color}</span></div></td>
+      <td class="text-muted text-sm">${s.description || '—'}</td>
+      <td><span class="badge ${s.is_active?'badge-easy':'badge-hard'}">${s.is_active?'เปิด':'ปิด'}</span></td>
+      <td>
+        <div class="flex-row">
+          <button class="btn btn-sm btn-outline" onclick="editSubject(${s.id})">แก้ไข</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteSubject(${s.id})">ลบ</button>
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+function openAddSubject() {
+  document.getElementById('modalSTitle').textContent = 'เพิ่มวิชา';
+  document.getElementById('sId').value = '';
+  ['sName','sDesc'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('sIcon').value = '';
+  document.getElementById('sColor').value = '#7c6fc4';
+  document.getElementById('sBgColor').value = '#ede9f7';
+  openModal('modalSubject');
+}
+
+function editSubject(id) {
+  const s = allSubjects.find(x => x.id === id);
+  if (!s) return;
+  document.getElementById('modalSTitle').textContent = 'แก้ไขวิชา';
+  document.getElementById('sId').value = s.id;
+  document.getElementById('sName').value = s.name;
+  document.getElementById('sIcon').value = s.icon;
+  document.getElementById('sColor').value = s.color;
+  document.getElementById('sBgColor').value = s.bg_color;
+  document.getElementById('sDesc').value = s.description || '';
+  openModal('modalSubject');
+}
+
+async function submitSubject(e) {
+  e.preventDefault();
+  const id = document.getElementById('sId').value;
+  const body = { name: document.getElementById('sName').value, icon: document.getElementById('sIcon').value || '📚', color: document.getElementById('sColor').value, bg_color: document.getElementById('sBgColor').value, description: document.getElementById('sDesc').value, is_active: 1 };
+  try {
+    if (id) await api(`/api/subjects/${id}`, { method: 'PUT', body: JSON.stringify(body) });
+    else await api('/api/subjects', { method: 'POST', body: JSON.stringify(body) });
+    toast('บันทึกวิชาแล้ว ✓', 'success');
+    closeModal('modalSubject');
+    await refreshMeta();
+    loadSubjects();
+  } catch(err) { toast(err.message, 'error'); }
+}
+
+async function deleteSubject(id) {
+  if (!await confirm2('ลบวิชานี้? ชุดข้อสอบและข้อสอบทั้งหมดในวิชานี้จะถูกลบด้วย')) return;
+  await api(`/api/subjects/${id}`, { method: 'DELETE' });
+  toast('ลบวิชาแล้ว', 'success');
+  await refreshMeta();
+  loadSubjects();
+}
+
+// ===== REWARDS =====
+async function loadAdminRewards() {
+  const rewards = await api('/api/rewards/all');
+  const grid = document.getElementById('adminRewardsGrid');
+  if (!rewards.length) {
+    grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">🎁</div><p>ยังไม่มีของรางวัล</p></div>';
+    return;
+  }
+  grid.innerHTML = rewards.map(r => `
+    <div class="reward-card">
+      <div class="reward-img">${r.image_path ? `<img src="${r.image_path}" alt="${r.name}">` : '🎁'}</div>
+      <div class="reward-info">
+        <div class="reward-name">${r.name}</div>
+        <div class="reward-desc">${r.description || '—'}</div>
+        <div class="text-sm text-muted" style="margin-bottom:8px;">จำนวน: ${r.quantity===-1?'∞':r.quantity} | ${r.is_available?'เปิด':'ปิด'}</div>
+        <div class="reward-cost">
+          <span class="cost-badge">🌟 ${r.points_cost.toLocaleString()}</span>
+          <div class="flex-row" style="gap:6px;">
+            <button class="btn btn-sm btn-outline" onclick="editReward(${r.id})">แก้</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteReward(${r.id})">ลบ</button>
+          </div>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+function openAddReward() {
+  document.getElementById('modalRTitle').textContent = 'เพิ่มของรางวัล';
+  document.getElementById('rId').value = '';
+  ['rName','rDesc'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('rCost').value = '';
+  document.getElementById('rQty').value = -1;
+  clearImg('rImage','rImgPreview','rImgPlaceholder');
+  openModal('modalReward');
+}
+
+async function editReward(id) {
+  const rewards = await api('/api/rewards/all');
+  const r = rewards.find(x => x.id === id);
+  if (!r) return;
+  document.getElementById('modalRTitle').textContent = 'แก้ไขของรางวัล';
+  document.getElementById('rId').value = r.id;
+  document.getElementById('rName').value = r.name;
+  document.getElementById('rDesc').value = r.description || '';
+  document.getElementById('rCost').value = r.points_cost;
+  document.getElementById('rQty').value = r.quantity;
+  if (r.image_path) {
+    document.getElementById('rImgPreview').src = r.image_path;
+    document.getElementById('rImgPreview').style.display = 'block';
+    document.getElementById('rImgPlaceholder').style.display = 'none';
+  } else clearImg('rImage','rImgPreview','rImgPlaceholder');
+  openModal('modalReward');
+}
+
+async function submitReward(e) {
+  e.preventDefault();
+  const id = document.getElementById('rId').value;
+  const fd = new FormData();
+  fd.append('name', document.getElementById('rName').value);
+  fd.append('description', document.getElementById('rDesc').value);
+  fd.append('points_cost', document.getElementById('rCost').value);
+  fd.append('quantity', document.getElementById('rQty').value);
+  fd.append('is_available', 1);
+  const imgFile = document.getElementById('rImage').files[0];
+  if (imgFile) fd.append('image', imgFile);
+  try {
+    if (id) await apiForm(`/api/rewards/${id}`, fd, 'PUT');
+    else await apiForm('/api/rewards', fd, 'POST');
+    toast('บันทึกของรางวัลแล้ว ✓', 'success');
+    closeModal('modalReward');
+    loadAdminRewards();
+  } catch(err) { toast(err.message, 'error'); }
+}
+
+async function deleteReward(id) {
+  if (!await confirm2('ลบของรางวัลนี้?')) return;
+  await api(`/api/rewards/${id}`, { method: 'DELETE' });
+  toast('ลบแล้ว', 'success');
+  loadAdminRewards();
+}
+
+// ===== DASHBOARD =====
+async function loadDashboard() {
+  try {
+    const [dash, lb] = await Promise.all([
+      api('/api/admin/dashboard'),
+      api('/api/leaderboard')
+    ]);
+    document.getElementById('dStudents').textContent = dash.students;
+    document.getElementById('dQuestions').textContent = dash.questions.toLocaleString();
+    document.getElementById('dSets').textContent = dash.sets;
+    document.getElementById('dSessions').textContent = dash.sessions.toLocaleString();
+    document.getElementById('dCorrect').textContent = dash.correct.toLocaleString();
+    document.getElementById('dRedemptions').textContent = dash.redemptions;
+
+    const medals = ['🥇','🥈','🥉'];
+    document.getElementById('dashLeaderboard').innerHTML = lb.length === 0
+      ? '<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--text-muted);">ยังไม่มีข้อมูล</td></tr>'
+      : lb.map((s, i) => `<tr>
+          <td style="text-align:center;">${i < 3 ? medals[i] : i+1}</td>
+          <td><div class="flex-row"><div class="user-avatar" style="background:${s.avatar_color};width:28px;height:28px;font-size:0.8rem;">${s.display_name.charAt(0)}</div><strong>${s.display_name}</strong></div></td>
+          <td style="font-weight:700;color:var(--primary);">🌟 ${(s.total_points_earned||0).toLocaleString()}</td>
+          <td class="text-muted">${(s.points||0).toLocaleString()}</td>
+          <td class="text-muted">${s.total_sessions||0} รอบ</td>
+        </tr>`).join('');
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+// ===== STUDENTS =====
+async function loadStudents() {
+  const students = await api('/api/admin/students');
+  document.getElementById('studentsBody').innerHTML = students.length === 0
+    ? '<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">👦</div><p>ยังไม่มีนักเรียน</p></div></td></tr>'
+    : students.map(s => `
+      <tr>
+        <td><div class="flex-row"><div class="user-avatar" style="background:${s.avatar_color};width:30px;height:30px;font-size:0.85rem;">${s.display_name.charAt(0)}</div><strong>${s.display_name}</strong></div></td>
+        <td class="text-muted">${s.username}</td>
+        <td><strong style="color:var(--primary);">🌟 ${s.points.toLocaleString()}</strong></td>
+        <td class="text-muted">${(s.total_points_earned||0).toLocaleString()}</td>
+        <td class="text-muted text-sm">${formatDate(s.created_at)}</td>
+        <td>
+          <div class="flex-row">
+            <button class="btn btn-sm btn-success" onclick="adjustPoints(${s.id},'${s.display_name}',1)">+ แต้ม</button>
+            <button class="btn btn-sm btn-danger" onclick="adjustPoints(${s.id},'${s.display_name}',-1)">− แต้ม</button>
+            <button class="btn btn-sm btn-outline" onclick="viewStudentHistory(${s.id},'${s.display_name}')">📋 ประวัติ</button>
+            <button class="btn btn-sm" style="background:var(--yellow-light);color:#7a5e00;" onclick="resetCooldown(${s.id},'${s.display_name}')">⏰ รีเซ็ต</button>
+          </div>
+        </td>
+      </tr>`).join('');
+}
+
+function openAddStudent() { document.getElementById('studentForm').reset(); openModal('modalStudent'); }
+
+async function submitStudent(e) {
+  e.preventDefault();
+  try {
+    await api('/api/admin/students', { method: 'POST', body: JSON.stringify({ username: document.getElementById('stUser').value, password: document.getElementById('stPass').value, display_name: document.getElementById('stName').value }) });
+    toast('เพิ่มนักเรียนแล้ว ✓', 'success');
+    closeModal('modalStudent');
+    loadStudents();
+  } catch(err) { toast(err.message, 'error'); }
+}
+
+async function adjustPoints(id, name, dir) {
+  const amtStr = prompt(`${dir > 0 ? 'เพิ่ม' : 'ลด'}แต้มให้ ${name} กี่แต้ม?`);
+  if (!amtStr || isNaN(parseInt(amtStr))) return;
+  await api(`/api/admin/students/${id}/points`, { method: 'PUT', body: JSON.stringify({ points: parseInt(amtStr) * dir }) });
+  toast('ปรับแต้มแล้ว ✓', 'success');
+  loadStudents();
+}
+
+async function resetCooldown(id, name) {
+  const ok = await confirm2(`รีเซ็ตคูลดาวน์ทั้งหมดของ ${name}?\nนักเรียนจะสามารถทำข้อสอบทุกชุดได้ทันที`);
+  if (!ok) return;
+  await api(`/api/admin/students/${id}/cooldown`, { method: 'DELETE', body: JSON.stringify({}) });
+  toast(`รีเซ็ตคูลดาวน์ของ ${name} แล้ว ✓`, 'success');
+}
+
+async function viewStudentHistory(id, name) {
+  const history = await api(`/api/admin/students/${id}/history`);
+  const modal = document.createElement('div');
+  modal.className = 'modal-overlay open';
+  modal.style.zIndex = '9999';
+  const rows = history.length === 0
+    ? '<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--text-muted);">ยังไม่มีประวัติ</td></tr>'
+    : history.map(s => {
+        const score = s.total_questions > 0 ? Math.round(s.correct_count/s.total_questions*100) : 0;
+        const scoreColor = score >= 70 ? 'var(--green)' : score >= 50 ? 'var(--yellow)' : 'var(--red)';
+        return `<tr>
+          <td style="font-size:0.85rem;">${s.subject_icon} ${s.subject_name}</td>
+          <td style="font-size:0.85rem;">${s.set_name || '—'}</td>
+          <td style="font-weight:700;color:${scoreColor};">${score}%</td>
+          <td style="font-size:0.85rem;color:var(--text-muted);">${s.correct_count}/${s.total_questions}</td>
+          <td style="font-size:0.8rem;color:var(--text-muted);">${formatDateTime(s.finished_at)}</td>
+        </tr>`;
+      }).join('');
+
+  modal.innerHTML = `<div class="modal-box" style="max-width:640px;">
+    <div class="modal-header">
+      <div class="modal-title">📋 ประวัติการสอบ — ${name}</div>
+      <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">✕</button>
+    </div>
+    <div class="modal-body" style="padding:0;">
+      <table style="width:100%;border-collapse:collapse;">
+        <thead>
+          <tr style="background:var(--bg);">
+            <th style="padding:10px 14px;text-align:left;font-size:0.78rem;color:var(--text-muted);border-bottom:2px solid var(--border);">วิชา</th>
+            <th style="padding:10px 14px;text-align:left;font-size:0.78rem;color:var(--text-muted);border-bottom:2px solid var(--border);">ชุดข้อสอบ</th>
+            <th style="padding:10px 14px;text-align:left;font-size:0.78rem;color:var(--text-muted);border-bottom:2px solid var(--border);">คะแนน</th>
+            <th style="padding:10px 14px;text-align:left;font-size:0.78rem;color:var(--text-muted);border-bottom:2px solid var(--border);">ถูก/ทั้งหมด</th>
+            <th style="padding:10px 14px;text-align:left;font-size:0.78rem;color:var(--text-muted);border-bottom:2px solid var(--border);">วันที่</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="this.closest('.modal-overlay').remove()">ปิด</button>
+    </div>
+  </div>`;
+  document.body.appendChild(modal);
+  modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+}
+
+// ===== REDEMPTIONS =====
+async function loadRedemptions() {
+  const list = await api('/api/redemptions');
+  const statusMap = { pending: ['รอรับ','status-pending'], done: ['รับแล้ว','status-done'], rejected: ['ไม่อนุมัติ','status-rejected'] };
+  document.getElementById('redemptionsBody').innerHTML = list.length === 0
+    ? '<tr><td colspan="6"><div class="empty-state"><div class="empty-icon">📋</div><p>ไม่มีคำขอแลก</p></div></td></tr>'
+    : list.map(r => {
+        const [txt, cls] = statusMap[r.status] || ['รอรับ','status-pending'];
+        return `<tr>
+          <td><div class="flex-row">${r.image_path ? `<img src="${r.image_path}" style="width:36px;height:36px;border-radius:8px;object-fit:cover;">` : '🎁'}<span>${r.reward_name}</span></div></td>
+          <td>${r.display_name}</td>
+          <td style="color:var(--red);font-weight:700;">−🌟 ${r.points_spent.toLocaleString()}</td>
+          <td class="text-muted text-sm">${formatDateTime(r.redeemed_at)}</td>
+          <td><span class="status-badge ${cls}">${txt}</span></td>
+          <td>
+            ${r.status === 'pending' ? `
+              <div class="flex-row">
+                <button class="btn btn-sm btn-success" onclick="updateStatus(${r.id},'done')">✓ รับแล้ว</button>
+                <button class="btn btn-sm btn-danger" onclick="updateStatus(${r.id},'rejected')">✕ ปฏิเสธ</button>
+              </div>` : '—'}
+          </td>
+        </tr>`;
+      }).join('');
+}
+
+async function updateStatus(id, status) {
+  await api(`/api/redemptions/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) });
+  toast(status === 'done' ? 'อนุมัติแล้ว ✓' : 'ปฏิเสธแล้ว', status === 'done' ? 'success' : 'error');
+  loadRedemptions();
+}
+
+// ===== IMAGE HELPERS =====
+function previewImg(input, previewId, placeholderId) {
+  if (!input.files[0]) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById(previewId).src = e.target.result;
+    document.getElementById(previewId).style.display = 'block';
+    document.getElementById(placeholderId).style.display = 'none';
+  };
+  reader.readAsDataURL(input.files[0]);
+}
+function clearImg(inputId, previewId, placeholderId) {
+  document.getElementById(inputId).value = '';
+  document.getElementById(previewId).src = '';
+  document.getElementById(previewId).style.display = 'none';
+  document.getElementById(placeholderId).style.display = 'flex';
+}
+
+// Close modal on backdrop click
+document.querySelectorAll('.modal-overlay').forEach(el => el.addEventListener('click', e => { if (e.target === el) el.classList.remove('open'); }));
+
+init();
+</script>
+</body>
+</html>

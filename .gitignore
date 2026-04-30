@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Environment variables (ห้าม commit!)
+.env
+
+# Database (Railway จะสร้างใหม่เองบน /data)
+quiz.db
+quiz.db-shm
+quiz.db-wal
+
+# Uploaded files (เก็บบน Railway volume)
+public/uploads/*
+!public/uploads/.gitkeep
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*

@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>อันดับนักเรียน — ระบบข้อสอบ</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .podium {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 16px;
+      margin: 24px 0 32px;
+    }
+    .podium-slot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .podium-avatar {
+      border-radius: 50%;
+      color: white;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+      position: relative;
+    }
+    .podium-crown {
+      position: absolute;
+      top: -18px;
+      font-size: 1.4rem;
+      line-height: 1;
+    }
+    .podium-rank { font-size: 0.8rem; font-weight: 800; color: white; padding: 3px 10px; border-radius: 999px; }
+    .podium-name { font-size: 0.9rem; font-weight: 700; text-align: center; max-width: 100px; }
+    .podium-pts { font-size: 0.85rem; font-weight: 800; color: var(--primary); }
+    .podium-block {
+      border-radius: 12px 12px 0 0;
+      display: flex; align-items: flex-end; justify-content: center;
+      padding-bottom: 10px; padding-top: 10px;
+      font-size: 2rem; font-weight: 800; color: white; opacity: 0.9;
+    }
+
+    .lb-table { width: 100%; border-collapse: collapse; }
+    .lb-table th {
+      text-align: left; padding: 10px 14px; font-size: 0.78rem;
+      text-transform: uppercase; letter-spacing: 0.5px;
+      color: var(--text-muted); border-bottom: 2px solid var(--border);
+    }
+    .lb-table td { padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .lb-table tr:last-child td { border-bottom: none; }
+    .lb-table tr:hover td { background: var(--bg); }
+    .lb-table tr.me td { background: var(--primary-light); }
+
+    .rank-badge {
+      width: 32px; height: 32px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.85rem; font-weight: 800;
+    }
+    .rank-1 { background: #FFD700; color: #7a5e00; }
+    .rank-2 { background: #C0C0C0; color: #555; }
+    .rank-3 { background: #CD7F32; color: white; }
+    .rank-other { background: var(--bg); color: var(--text-muted); }
+
+    .lb-avatar {
+      width: 36px; height: 36px; border-radius: 50%;
+      color: white; font-weight: 800; font-size: 0.9rem;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+
+    .me-tag {
+      background: var(--primary); color: white; font-size: 0.7rem;
+      font-weight: 700; padding: 2px 8px; border-radius: 999px; margin-left: 6px;
+    }
+
+    .acc-mini { height: 6px; background: var(--border); border-radius: 999px; width: 80px; overflow: hidden; }
+    .acc-mini-fill { height: 100%; border-radius: 999px; }
+  </style>
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-text">🎓 ระบบข้อสอบ</div>
+      <div class="logo-sub">เตรียมสอบประจำจังหวัด</div>
+    </div>
+    <div class="sidebar-user">
+      <div class="user-avatar" id="userAvatar">อ</div>
+      <div class="user-info">
+        <div class="name" id="userName">กำลังโหลด...</div>
+        <div class="pts">แต้ม: <span id="userPoints">0</span> 🌟</div>
+      </div>
+    </div>
+    <nav class="nav-section">
+      <div class="nav-label">เมนูหลัก</div>
+      <a class="nav-item" href="/student.html"><span class="nav-icon">🏠</span><span>หน้าหลัก</span></a>
+      <a class="nav-item" href="/rewards.html"><span class="nav-icon">🎁</span><span>แลกของรางวัล</span></a>
+      <a class="nav-item active" href="/leaderboard.html"><span class="nav-icon">🏆</span><span>อันดับ</span></a>
+      <a class="nav-item" href="/stats.html"><span class="nav-icon">📊</span><span>สถิติของฉัน</span></a>
+    </nav>
+    <div class="sidebar-bottom">
+      <button class="nav-item w-full btn" style="background:none;border:none;" onclick="logout()">
+        <span class="nav-icon">🚪</span><span>ออกจากระบบ</span>
+      </button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <h1>🏆 อันดับนักเรียน</h1>
+      <p>จัดอันดับตามแต้มสะสมทั้งหมดที่เคยได้รับ</p>
+    </div>
+
+    <!-- Podium top 3 -->
+    <div class="card" style="text-align:center;padding:28px 20px 0;">
+      <div class="podium" id="podium">
+        <div class="empty-state" style="margin:auto;"><div class="empty-icon">⏳</div><p>กำลังโหลด...</p></div>
+      </div>
+    </div>
+
+    <!-- Full table -->
+    <div class="card" style="margin-top:20px;padding:0;overflow:hidden;">
+      <div style="padding:18px 20px 10px;font-weight:800;font-size:1rem;">📋 ตารางอันดับทั้งหมด</div>
+      <table class="lb-table">
+        <thead>
+          <tr>
+            <th style="width:50px;">อันดับ</th>
+            <th>นักเรียน</th>
+            <th>แต้มรวม</th>
+            <th>แต้มคงเหลือ</th>
+            <th>รอบที่ทำ</th>
+            <th>ตอบถูก</th>
+          </tr>
+        </thead>
+        <tbody id="lbBody">
+          <tr><td colspan="6" style="text-align:center;padding:32px;color:var(--text-muted);">กำลังโหลด...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<div id="toastWrap" class="toast-wrap"></div>
+<script src="/js/app.js"></script>
+<script>
+let myId = null;
+
+async function init() {
+  const user = await loadUserInfo();
+  if (!user) return;
+  myId = user.id;
+  loadLeaderboard();
+}
+
+async function loadLeaderboard() {
+  const data = await api('/api/leaderboard');
+  buildPodium(data);
+  buildTable(data);
+}
+
+function buildPodium(data) {
+  const top = data.slice(0, 3);
+  const podium = document.getElementById('podium');
+
+  if (top.length === 0) {
+    podium.innerHTML = '<div class="text-muted">ยังไม่มีข้อมูล</div>';
+    return;
+  }
+
+  // Reorder: 2nd, 1st, 3rd
+  const order = [top[1], top[0], top[2]].filter(Boolean);
+  const heights = [top[1] ? 100 : 0, 130, top[2] ? 80 : 0];
+  const colors = ['#C0C0C0', '#FFD700', '#CD7F32'];
+  const blockColors = ['#A0A0A0', '#E8A800', '#B06A28'];
+  const crowns = ['🥈', '🥇', '🥉'];
+  const avatarSizes = [60, 76, 56];
+
+  // positions in display order: [1]=pos0, [0]=pos1, [2]=pos2
+  const displayOrder = [1, 0, 2]; // which rank each slot shows
+  const displayHeights = [heights[1], heights[0], heights[2]];
+  const displayCrowns = [crowns[1], crowns[0], crowns[2]];
+  const displayColors = [colors[1], colors[0], colors[2]];
+  const displayBlockColors = [blockColors[1], blockColors[0], blockColors[2]];
+  const displayAvatarSizes = [avatarSizes[1], avatarSizes[0], avatarSizes[2]];
+
+  const displayData = [top[1], top[0], top[2]];
+
+  podium.innerHTML = displayData.map((s, i) => {
+    if (!s) return '';
+    const pts = (s.total_points_earned || 0).toLocaleString();
+    const sz = displayAvatarSizes[i];
+    const rank = i === 1 ? 1 : i === 0 ? 2 : 3;
+    return `
+    <div class="podium-slot">
+      <div class="podium-avatar" style="background:${s.avatar_color};width:${sz}px;height:${sz}px;font-size:${sz*0.4}px;">
+        <span class="podium-crown">${displayCrowns[i]}</span>
+        ${s.display_name.charAt(0)}
+      </div>
+      <div class="podium-name">${s.display_name}${s.id === myId ? ' <span style="font-size:0.7rem;background:var(--primary);color:white;padding:1px 6px;border-radius:999px;">คุณ</span>' : ''}</div>
+      <div class="podium-pts">🌟 ${pts}</div>
+      <div class="podium-block" style="width:${sz+24}px;height:${displayHeights[i]}px;background:${displayBlockColors[i]};">${rank}</div>
+    </div>`;
+  }).join('');
+}
+
+function buildTable(data) {
+  const tbody = document.getElementById('lbBody');
+  if (data.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:32px;color:var(--text-muted);">ยังไม่มีข้อมูล</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.map((s, i) => {
+    const rank = i + 1;
+    const rankClass = rank === 1 ? 'rank-1' : rank === 2 ? 'rank-2' : rank === 3 ? 'rank-3' : 'rank-other';
+    const isMe = s.id === myId;
+    const totalAns = (s.total_correct || 0);
+    const pts = (s.total_points_earned || 0).toLocaleString();
+    const acc = s.total_sessions > 0 ? Math.min(100, Math.round((s.total_correct || 0) / Math.max(1, (s.total_correct || 0) + 1) * 100)) : 0;
+    const accColor = acc >= 70 ? 'var(--green)' : acc >= 50 ? 'var(--yellow)' : 'var(--red)';
+
+    return `<tr${isMe ? ' class="me"' : ''}>
+      <td>
+        <div class="flex-row" style="justify-content:center;">
+          <div class="rank-badge ${rankClass}">${rank <= 3 ? ['🥇','🥈','🥉'][rank-1] : rank}</div>
+        </div>
+      </td>
+      <td>
+        <div class="flex-row">
+          <div class="lb-avatar" style="background:${s.avatar_color};">${s.display_name.charAt(0)}</div>
+          <strong>${s.display_name}</strong>
+          ${isMe ? '<span class="me-tag">คุณ</span>' : ''}
+        </div>
+      </td>
+      <td><strong style="color:var(--primary);">🌟 ${pts}</strong></td>
+      <td style="color:var(--text-muted);">${(s.points || 0).toLocaleString()}</td>
+      <td style="color:var(--text-muted);">${s.total_sessions || 0} รอบ</td>
+      <td>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size:0.85rem;color:var(--green);font-weight:700;">✅ ${s.total_correct || 0}</span>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+init();
+</script>
+</body>
+</html>

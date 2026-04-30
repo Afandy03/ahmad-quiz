@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ทำข้อสอบ — ระบบข้อสอบ</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .quiz-entry-card {
+      background: white;
+      border-radius: var(--radius);
+      padding: 36px 32px;
+      box-shadow: var(--shadow-lg);
+      border: 1px solid var(--border);
+      max-width: 480px;
+    }
+    .entry-icon { font-size: 3.5rem; margin-bottom: 12px; }
+    .entry-title { font-size: 1.4rem; font-weight: 800; margin-bottom: 6px; }
+    .entry-sub { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 24px; }
+    .entry-info-row { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+    .entry-chip { background: var(--bg); border-radius: 999px; padding: 5px 14px; font-size: 0.82rem; font-weight: 600; color: var(--text-muted); border: 1px solid var(--border); }
+    .pts-change { font-size: 1.1rem; font-weight: 800; display: inline-block; padding: 3px 12px; border-radius: 999px; margin-left: 6px; }
+    .pts-pos { background: var(--green-light); color: var(--green); }
+    .pts-neg { background: var(--red-light); color: var(--red); }
+    #quizArea, #resultArea { display: none; }
+    .cooldown-card { background: white; border-radius: var(--radius); padding: 40px 32px; text-align: center; box-shadow: var(--shadow-lg); max-width: 400px; }
+    .cooldown-icon { font-size: 4rem; margin-bottom: 16px; }
+    .cooldown-timer { font-size: 2rem; font-weight: 800; color: var(--primary); margin: 16px 0; }
+    .cooldown-sub { color: var(--text-muted); font-size: 0.9rem; }
+    #cooldownArea { display: none; }
+  </style>
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-text">🎓 ระบบข้อสอบ</div>
+      <div class="logo-sub">เตรียมสอบประจำจังหวัด</div>
+    </div>
+    <div class="sidebar-user">
+      <div class="user-avatar" id="userAvatar" style="background:#7c6fc4;">อ</div>
+      <div class="user-info">
+        <div class="name" id="userName">กำลังโหลด...</div>
+        <div class="pts">แต้ม: <span id="userPoints">0</span> 🌟</div>
+      </div>
+    </div>
+    <nav class="nav-section">
+      <div class="nav-label">เมนูหลัก</div>
+      <a class="nav-item" href="/student.html"><span class="nav-icon">🏠</span><span>หน้าหลัก</span></a>
+      <a class="nav-item" href="/leaderboard.html"><span class="nav-icon">🏆</span><span>อันดับ</span></a>
+      <a class="nav-item" href="/rewards.html"><span class="nav-icon">🎁</span><span>แลกของรางวัล</span></a>
+      <a class="nav-item" href="/stats.html"><span class="nav-icon">📊</span><span>สถิติของฉัน</span></a>
+    </nav>
+    <div class="sidebar-bottom">
+      <button class="nav-item w-full btn" style="background:none;border:none;" onclick="logout()">
+        <span class="nav-icon">🚪</span><span>ออกจากระบบ</span>
+      </button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+
+    <!-- ===== ENTRY / CONFIG ===== -->
+    <div id="entryArea">
+      <div class="page-header flex-between" style="margin-bottom:20px;">
+        <div>
+          <h1 id="entryHeading">📝 เตรียมทำข้อสอบ</h1>
+          <p class="text-muted" id="entrySubHeading">ตั้งค่าแล้วเริ่มได้เลย</p>
+        </div>
+        <a href="/student.html" class="btn btn-outline">← แผนที่วิชา</a>
+      </div>
+
+      <div class="quiz-entry-card">
+        <div class="entry-icon" id="entryIcon">📚</div>
+        <div class="entry-title" id="entryTitle">กำลังโหลด...</div>
+        <div class="entry-sub" id="entrySub">—</div>
+
+        <div class="entry-info-row" id="entryChips"></div>
+
+        <div class="card" style="background:var(--bg);box-shadow:none;padding:14px 16px;margin-bottom:20px;border:1px solid var(--border);">
+          <div style="font-weight:700;font-size:0.88rem;margin-bottom:8px;">📋 กฎการให้คะแนน</div>
+          <div style="display:flex;flex-direction:column;gap:5px;font-size:0.85rem;">
+            <div>✅ ตอบถูก = <strong style="color:var(--green);" id="ruleCorrect">+5 แต้ม</strong></div>
+            <div>❌ ตอบผิด = <strong style="color:var(--red);" id="ruleWrong">-2 แต้ม</strong></div>
+            <div>⚡ ตอบเร็วเกิน = <strong style="color:var(--yellow);">0 แต้ม (ไม่นับ)</strong></div>
+            <div>⏱️ ต้องอ่านโจทย์อย่างน้อย <strong id="ruleTime">5 วินาที</strong></div>
+          </div>
+        </div>
+
+        <div class="form-field" style="margin-bottom:20px;">
+          <label>จำนวนข้อที่ต้องการทำ</label>
+          <select id="quizCount">
+            <option value="5">5 ข้อ (ลองเล่น)</option>
+            <option value="10" selected>10 ข้อ (ปกติ)</option>
+            <option value="20">20 ข้อ (เต็มรูปแบบ)</option>
+            <option value="30">30 ข้อ (เข้มข้น)</option>
+          </select>
+        </div>
+
+        <button class="btn btn-primary w-full" style="padding:14px;font-size:1rem;" onclick="startQuiz()">
+          🚀 เริ่มทำข้อสอบ!
+        </button>
+      </div>
+    </div>
+
+    <!-- ===== COOLDOWN ===== -->
+    <div id="cooldownArea">
+      <div class="page-header">
+        <h1>⏰ อยู่ในช่วงคูลดาวน์</h1>
+      </div>
+      <div class="cooldown-card">
+        <div class="cooldown-icon">⏰</div>
+        <div style="font-size:1.1rem;font-weight:700;" id="cdSetName">—</div>
+        <div class="cooldown-timer" id="cdTimer">—</div>
+        <div class="cooldown-sub">ทำข้อสอบชุดนี้ไปแล้ว ต้องรอให้ครบ 24 ชั่วโมง<br>เพื่อป้องกันการท่องจำแบบลัดวงจร</div>
+        <div style="margin-top:24px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+          <a href="/student.html" class="btn btn-primary">← กลับแผนที่วิชา</a>
+          <a href="/stats.html" class="btn btn-outline">📊 ดูสถิติ</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== QUIZ ===== -->
+    <div id="quizArea">
+      <div class="quiz-header">
+        <button class="btn btn-sm btn-outline" onclick="confirmQuit()">✕ ออก</button>
+        <div class="quiz-progress-bar">
+          <div class="quiz-progress-fill" id="progressFill" style="width:0%"></div>
+        </div>
+        <div style="font-size:0.9rem;font-weight:700;color:var(--primary);white-space:nowrap;" id="progressLabel">0/0</div>
+        <div class="points-display" style="font-size:0.85rem;">🌟 <span id="livePoints">0</span></div>
+      </div>
+
+      <div class="question-card">
+        <div class="flex-between" style="margin-bottom:10px;">
+          <div class="question-num" id="questionNum">ข้อที่ 1</div>
+          <div style="font-size:0.78rem;color:var(--text-muted);" id="timerInfo">⏱️ รออ่านโจทย์...</div>
+        </div>
+
+        <div class="timer-bar">
+          <div class="timer-fill" id="timerFill" style="width:100%;background:var(--primary);transition:width 0.1s linear;"></div>
+        </div>
+
+        <div class="question-text" id="questionText">กำลังโหลด...</div>
+        <img id="questionImage" class="question-image" style="display:none;" alt="โจทย์">
+
+        <div class="options-grid" id="optionsGrid"></div>
+        <div class="answer-feedback" id="feedbackBox"></div>
+
+        <div class="quiz-actions">
+          <button class="btn btn-primary" id="nextBtn" onclick="nextQuestion()" style="display:none;">ข้อถัดไป →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== RESULT ===== -->
+    <div id="resultArea">
+      <div class="card result-card">
+        <div class="result-emoji" id="resultEmoji">🎉</div>
+        <div class="result-title" id="resultTitle">เยี่ยมมาก!</div>
+        <p class="text-muted" id="resultSub">—</p>
+        <div class="result-stat-row">
+          <div class="result-stat">
+            <div class="r-num" style="color:var(--green);" id="rCorrect">0</div>
+            <div class="r-lbl">ตอบถูก</div>
+          </div>
+          <div class="result-stat">
+            <div class="r-num" style="color:var(--red);" id="rWrong">0</div>
+            <div class="r-lbl">ตอบผิด</div>
+          </div>
+          <div class="result-stat">
+            <div class="r-num" style="color:var(--primary);" id="rScore">0%</div>
+            <div class="r-lbl">คะแนน</div>
+          </div>
+          <div class="result-stat">
+            <div class="r-num" style="color:var(--yellow);" id="rPoints">+0</div>
+            <div class="r-lbl">แต้มที่ได้</div>
+          </div>
+        </div>
+        <div style="background:var(--yellow-light);border-radius:12px;padding:12px 16px;margin:16px 0;font-size:0.88rem;color:#8a6200;">
+          ⏰ <strong>คูลดาวน์เริ่มนับแล้ว!</strong> ต้องรอ <strong id="rCooldownHours">24</strong> ชั่วโมงถึงจะทำชุดนี้ได้อีก
+        </div>
+        <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+          <a href="/student.html" class="btn btn-primary">🗺️ กลับแผนที่วิชา</a>
+          <a href="/stats.html" class="btn btn-success">📊 ดูสถิติ</a>
+          <a href="/rewards.html" class="btn btn-outline">🎁 แลกของรางวัล</a>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<div id="toastWrap" class="toast-wrap"></div>
+<script src="/js/app.js"></script>
+<script>
+// State
+let quizSetId = null;
+let quizSetInfo = null;
+let currentQuestion = null;
+let timerInterval = null;
+let timerSeconds = 0;
+let minSeconds = 5;
+let canAnswer = false;
+let answered = false;
+let correctCount = 0, wrongCount = 0, totalPoints = 0;
+let quizName = '';
+let cooldownHours = 24;
+
+async function init() {
+  const user = await loadUserInfo();
+  if (!user) return;
+  document.getElementById('livePoints').textContent = user.points.toLocaleString();
+
+  const params = new URLSearchParams(location.search);
+  quizSetId = params.get('set');
+  quizName = decodeURIComponent(params.get('name') || 'ข้อสอบ');
+
+  if (!quizSetId) {
+    // No set selected — redirect to map
+    window.location.href = '/student.html';
+    return;
+  }
+
+  // Load mindmap to get set info
+  try {
+    const subjects = await api('/api/mindmap');
+    for (const subj of subjects) {
+      const set = (subj.quiz_sets || []).find(s => s.id == quizSetId);
+      if (set) {
+        quizSetInfo = set;
+        cooldownHours = set.cooldown_hours || 24;
+
+        // Check cooldown
+        if (set.cooldown_expires_at && new Date(set.cooldown_expires_at) > new Date()) {
+          showCooldown(set.name, set.cooldown_expires_at);
+          return;
+        }
+
+        // Show entry
+        showEntry(subj, set);
+        return;
+      }
+    }
+    toast('ไม่พบชุดข้อสอบ', 'error');
+    setTimeout(() => window.location.href = '/student.html', 1500);
+  } catch(e) {
+    toast(e.message, 'error');
+  }
+}
+
+function showEntry(subj, set) {
+  document.getElementById('entryHeading').textContent = `📝 ${subj.name}`;
+  document.getElementById('entrySubHeading').textContent = set.name;
+  document.getElementById('entryIcon').textContent = subj.icon;
+  document.getElementById('entryTitle').textContent = set.name;
+  document.getElementById('entrySub').textContent = set.description || `ข้อสอบ ${set.question_count} ข้อ`;
+
+  document.getElementById('entryChips').innerHTML = `
+    <span class="entry-chip">📚 ${subj.name}</span>
+    <span class="entry-chip">📋 ${set.question_count} ข้อ</span>
+    <span class="entry-chip">⏰ คูลดาวน์ ${set.cooldown_hours} ชม.</span>
+  `;
+
+  // Build count options based on available questions
+  const maxQ = set.question_count;
+  const countSel = document.getElementById('quizCount');
+  const standard = [[5,'5 ข้อ (ลองเล่น)'],[10,'10 ข้อ (ปกติ)'],[20,'20 ข้อ (เต็มรูปแบบ)'],[30,'30 ข้อ (เข้มข้น)']];
+  const valid = standard.filter(([v]) => v <= maxQ);
+  countSel.innerHTML = '';
+  if (valid.length === 0) {
+    // ข้อสอบน้อยกว่า 5 ข้อ — แสดงตามจริง
+    const opt = document.createElement('option');
+    opt.value = maxQ;
+    opt.textContent = `${maxQ} ข้อ (ทั้งหมด)`;
+    countSel.appendChild(opt);
+  } else {
+    valid.forEach(([v, label]) => {
+      const opt = document.createElement('option');
+      opt.value = v;
+      opt.textContent = label;
+      countSel.appendChild(opt);
+    });
+  }
+  // Select the highest valid count
+  countSel.value = valid.length > 0 ? valid[valid.length - 1][0] : maxQ;
+
+  document.getElementById('entryArea').style.display = 'block';
+}
+
+function showCooldown(setName, expiresAt) {
+  document.getElementById('cdSetName').textContent = setName;
+  updateCdTimer(expiresAt);
+  document.getElementById('cooldownArea').style.display = 'block';
+  document.getElementById('entryArea').style.display = 'none';
+
+  const interval = setInterval(() => {
+    if (updateCdTimer(expiresAt)) clearInterval(interval);
+  }, 1000);
+}
+
+function updateCdTimer(expiresAt) {
+  const diff = new Date(expiresAt) - new Date();
+  if (diff <= 0) {
+    document.getElementById('cdTimer').textContent = 'พร้อมแล้ว!';
+    return true;
+  }
+  const h = Math.floor(diff / 3600000);
+  const m = Math.floor((diff % 3600000) / 60000);
+  const s = Math.floor((diff % 60000) / 1000);
+  document.getElementById('cdTimer').textContent = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  return false;
+}
+
+async function startQuiz() {
+  const count = parseInt(document.getElementById('quizCount').value);
+  try {
+    const data = await api('/api/quiz/start', {
+      method: 'POST',
+      body: JSON.stringify({ quiz_set_id: parseInt(quizSetId), count })
+    });
+    correctCount = 0; wrongCount = 0; totalPoints = 0;
+    document.getElementById('entryArea').style.display = 'none';
+    document.getElementById('quizArea').style.display = 'block';
+    showQuestion(data.firstQuestion);
+  } catch(e) {
+    if (e.message.includes('คูลดาวน์')) {
+      toast('ชุดนี้อยู่ในช่วงคูลดาวน์', 'error');
+      window.location.href = '/student.html';
+    } else {
+      toast(e.message, 'error');
+    }
+  }
+}
+
+function showQuestion(q) {
+  currentQuestion = q;
+  answered = false;
+  canAnswer = false;
+
+  document.getElementById('questionNum').textContent = `ข้อที่ ${q.index + 1} จาก ${q.total}`;
+  document.getElementById('progressLabel').textContent = `${q.index + 1}/${q.total}`;
+  document.getElementById('progressFill').style.width = `${(q.index / q.total) * 100}%`;
+  document.getElementById('questionText').textContent = q.question_text;
+  document.getElementById('nextBtn').style.display = 'none';
+  document.getElementById('feedbackBox').style.display = 'none';
+  document.getElementById('feedbackBox').className = 'answer-feedback';
+
+  const img = document.getElementById('questionImage');
+  if (q.image_path) { img.src = q.image_path; img.style.display = 'block'; }
+  else img.style.display = 'none';
+
+  minSeconds = q.min_answer_seconds || 5;
+  const labels = ['ก', 'ข', 'ค', 'ง', 'จ'];
+  document.getElementById('optionsGrid').innerHTML = q.options.map((o, i) => `
+    <button class="option-btn" id="opt${i}" onclick="selectAnswer(${i})" disabled>
+      <span class="option-label option-alpha">${labels[i]}</span>
+      <span>${o}</span>
+    </button>`).join('');
+
+  startTimer();
+}
+
+function startTimer() {
+  clearInterval(timerInterval);
+  timerSeconds = 0;
+  const fill = document.getElementById('timerFill');
+  const info = document.getElementById('timerInfo');
+  fill.style.width = '100%';
+  fill.style.background = 'var(--primary)';
+  fill.style.transition = '';
+
+  timerInterval = setInterval(() => {
+    timerSeconds += 0.1;
+    const pct = Math.min(100, (timerSeconds / minSeconds) * 100);
+    fill.style.width = `${100 - pct}%`;
+    const rem = Math.max(0, minSeconds - timerSeconds);
+    if (timerSeconds >= minSeconds) {
+      clearInterval(timerInterval);
+      canAnswer = true;
+      info.textContent = '✅ พร้อมตอบแล้ว!';
+      fill.style.background = 'var(--green)';
+      fill.style.width = '0%';
+      document.querySelectorAll('.option-btn').forEach(b => b.removeAttribute('disabled'));
+    } else {
+      info.textContent = `⏱️ อ่านโจทย์ก่อน ${rem.toFixed(1)}s`;
+    }
+  }, 100);
+}
+
+async function selectAnswer(idx) {
+  if (answered) return;
+  answered = true;
+  clearInterval(timerInterval);
+  document.querySelectorAll('.option-btn').forEach(b => b.setAttribute('disabled', true));
+  document.getElementById(`opt${idx}`).classList.add('selected');
+
+  try {
+    const data = await api('/api/quiz/answer', {
+      method: 'POST',
+      body: JSON.stringify({ questionId: currentQuestion.id, selectedAnswer: idx, timeTaken: timerSeconds })
+    });
+
+    document.getElementById('livePoints').textContent = (data.currentPoints || 0).toLocaleString();
+    document.getElementById('userPoints').textContent = (data.currentPoints || 0).toLocaleString();
+
+    const feedback = document.getElementById('feedbackBox');
+    const labels = ['ก', 'ข', 'ค', 'ง', 'จ'];
+
+    if (data.isTooFast) {
+      feedback.className = 'answer-feedback feedback-fast';
+      feedback.innerHTML = `⚡ <strong>ตอบเร็วเกินไป!</strong> ไม่ได้แต้มครั้งนี้<br><span class="text-sm">กรุณาอ่านโจทย์ให้ครบเวลาก่อน</span>`;
+      document.getElementById(`opt${data.correctAnswer}`)?.classList.add('correct');
+    } else if (data.isCorrect) {
+      feedback.className = 'answer-feedback feedback-correct';
+      feedback.innerHTML = `🎉 <strong>ถูกต้อง!</strong><span class="pts-change pts-pos">+${data.pointsChange} 🌟</span>${data.explanation ? `<br><span class="text-sm">${data.explanation}</span>` : ''}`;
+      document.getElementById(`opt${idx}`).classList.add('correct');
+      correctCount++; totalPoints += data.pointsChange;
+    } else {
+      feedback.className = 'answer-feedback feedback-wrong';
+      feedback.innerHTML = `❌ <strong>ตอบผิด!</strong><span class="pts-change pts-neg">${data.pointsChange} 🌟</span> เฉลย: <strong>${labels[data.correctAnswer]}</strong>${data.explanation ? `<br><span class="text-sm">${data.explanation}</span>` : ''}`;
+      document.getElementById(`opt${idx}`).classList.add('wrong');
+      document.getElementById(`opt${data.correctAnswer}`)?.classList.add('correct');
+      wrongCount++; totalPoints += data.pointsChange;
+    }
+
+    feedback.style.display = 'block';
+    currentQuestion._next = data.nextQuestion;
+    const nextLabel = data.nextQuestion ? 'ข้อถัดไป →' : 'ดูผลลัพธ์ 🏆';
+    document.getElementById('nextBtn').textContent = nextLabel;
+    document.getElementById('nextBtn').style.display = 'inline-flex';
+  } catch(e) {
+    toast(e.message, 'error');
+    answered = false;
+  }
+}
+
+function nextQuestion() {
+  if (currentQuestion._next) {
+    showQuestion(currentQuestion._next);
+  } else {
+    showResult();
+  }
+}
+
+function showResult() {
+  document.getElementById('quizArea').style.display = 'none';
+  document.getElementById('resultArea').style.display = 'block';
+
+  const total = correctCount + wrongCount;
+  const score = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+  let emoji = '😊', title = 'พยายามต่อไปนะ!';
+  if (score >= 90) { emoji = '🏆'; title = 'เก่งมากเลย! ยอดเยี่ยม!'; }
+  else if (score >= 70) { emoji = '🎉'; title = 'ทำได้ดีมาก!'; }
+  else if (score >= 50) { emoji = '👍'; title = 'ผ่านไปได้! ฝึกต่อได้เลย'; }
+
+  document.getElementById('resultEmoji').textContent = emoji;
+  document.getElementById('resultTitle').textContent = title;
+  document.getElementById('resultSub').textContent = quizName;
+  document.getElementById('rCorrect').textContent = correctCount;
+  document.getElementById('rWrong').textContent = wrongCount;
+  document.getElementById('rScore').textContent = `${score}%`;
+  document.getElementById('rPoints').textContent = totalPoints >= 0 ? `+${totalPoints}` : `${totalPoints}`;
+  document.getElementById('rCooldownHours').textContent = cooldownHours;
+  document.getElementById('progressFill').style.width = '100%';
+}
+
+async function confirmQuit() {
+  const ok = await confirm2('ออกจากข้อสอบ? คะแนนที่ตอบไปแล้วจะถูกบันทึก');
+  if (ok) { clearInterval(timerInterval); window.location.href = '/student.html'; }
+}
+
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>สถิติของฉัน — ระบบข้อสอบ</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .month-nav { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+    .month-nav button { padding: 8px 14px; border: 2px solid var(--border); background: white; border-radius: 10px; font-family: inherit; font-size: 0.9rem; cursor: pointer; font-weight: 600; }
+    .month-nav button:hover { border-color: var(--primary); color: var(--primary); }
+    .month-label { font-size: 1rem; font-weight: 700; color: var(--primary); min-width: 100px; text-align: center; }
+    .subject-stat-card {
+      background: white; border-radius: var(--radius); padding: 18px 20px;
+      border: 1px solid var(--border); box-shadow: var(--shadow);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .subject-stat-header { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+    .acc-bar { height: 10px; background: var(--border); border-radius: 999px; overflow: hidden; }
+    .acc-fill { height: 100%; border-radius: 999px; transition: width 0.6s; }
+    .weak-badge { background: var(--red-light); color: var(--red); padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
+    .strong-badge { background: var(--green-light); color: var(--green); padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
+    .donut-wrap { display: flex; align-items: center; gap: 24px; }
+    .donut-legend { display: flex; flex-direction: column; gap: 8px; }
+    .legend-item { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; }
+    .legend-dot { width: 12px; height: 12px; border-radius: 50%; }
+  </style>
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-text">🎓 ระบบข้อสอบ</div>
+      <div class="logo-sub">เตรียมสอบประจำจังหวัด</div>
+    </div>
+    <div class="sidebar-user">
+      <div class="user-avatar" id="userAvatar">อ</div>
+      <div class="user-info">
+        <div class="name" id="userName">กำลังโหลด...</div>
+        <div class="pts">แต้ม: <span id="userPoints">0</span> 🌟</div>
+      </div>
+    </div>
+    <nav class="nav-section">
+      <div class="nav-label">เมนูหลัก</div>
+      <a class="nav-item" href="/student.html"><span class="nav-icon">🏠</span><span>หน้าหลัก</span></a>
+      <a class="nav-item" href="/rewards.html"><span class="nav-icon">🎁</span><span>แลกของรางวัล</span></a>
+      <a class="nav-item" href="/leaderboard.html"><span class="nav-icon">🏆</span><span>อันดับ</span></a>
+      <a class="nav-item active" href="/stats.html"><span class="nav-icon">📊</span><span>สถิติของฉัน</span></a>
+    </nav>
+    <div class="sidebar-bottom">
+      <button class="nav-item w-full btn" style="background:none;border:none;" onclick="logout()"><span class="nav-icon">🚪</span><span>ออกจากระบบ</span></button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <h1>📊 สถิติของฉัน</h1>
+      <p>ติดตามความก้าวหน้าและวิเคราะห์จุดอ่อน-จุดแข็ง (รีเซ็ตทุกต้นเดือน)</p>
+    </div>
+
+    <!-- Overview cards -->
+    <div class="stat-grid" id="overviewGrid">
+      <div class="stat-card"><div class="stat-icon">📝</div><div class="stat-num" id="oSessions">—</div><div class="stat-label">รอบที่ทำทั้งหมด</div></div>
+      <div class="stat-card"><div class="stat-icon">✅</div><div class="stat-num" id="oCorrect" style="color:var(--green);">—</div><div class="stat-label">ตอบถูกทั้งหมด</div></div>
+      <div class="stat-card"><div class="stat-icon">❌</div><div class="stat-num" id="oWrong" style="color:var(--red);">—</div><div class="stat-label">ตอบผิดทั้งหมด</div></div>
+      <div class="stat-card"><div class="stat-icon">🎯</div><div class="stat-num" id="oAccuracy" style="color:var(--primary);">—</div><div class="stat-label">ความแม่นยำ</div></div>
+      <div class="stat-card"><div class="stat-icon">🌟</div><div class="stat-num" id="oPoints" style="color:var(--yellow);">—</div><div class="stat-label">แต้มสะสมรวม</div></div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:20px;">
+      <!-- Month nav & subject stats -->
+      <div>
+        <div class="card">
+          <div style="font-size:1rem;font-weight:800;margin-bottom:16px;">📅 สถิติรายเดือน</div>
+          <div class="month-nav">
+            <button onclick="changeMonth(-1)">◀</button>
+            <div class="month-label" id="monthLabel">—</div>
+            <button onclick="changeMonth(1)">▶</button>
+          </div>
+          <div id="monthStatsContent">
+            <div class="empty-state"><div class="empty-icon">📊</div><p>ยังไม่มีข้อมูล</p></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Weak/Strong subjects -->
+      <div>
+        <div class="card">
+          <div style="font-size:1rem;font-weight:800;margin-bottom:16px;">🎯 วิเคราะห์วิชา</div>
+          <div id="subjectAnalysis">
+            <div class="empty-state"><div class="empty-icon">📈</div><p>ทำข้อสอบก่อนเพื่อดูการวิเคราะห์</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Subject bars -->
+    <div class="card">
+      <div style="font-size:1rem;font-weight:800;margin-bottom:16px;">📚 ความสำเร็จแต่ละวิชาเดือนนี้</div>
+      <div id="subjectBars">
+        <div class="empty-state"><div class="empty-icon">📊</div><p>ยังไม่มีข้อมูล</p></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="toastWrap" class="toast-wrap"></div>
+
+<script src="/js/app.js"></script>
+<script>
+let currentMonth = new Date();
+
+async function init() {
+  await loadUserInfo();
+  loadOverview();
+  loadMonthStats();
+}
+
+async function loadOverview() {
+  const data = await api('/api/stats/overview');
+  document.getElementById('oSessions').textContent = data.totalSessions;
+  document.getElementById('oCorrect').textContent = data.totalCorrect;
+  document.getElementById('oWrong').textContent = data.totalWrong;
+  const total = data.totalCorrect + data.totalWrong;
+  document.getElementById('oAccuracy').textContent = total > 0 ? `${Math.round(data.totalCorrect/total*100)}%` : '—';
+  document.getElementById('oPoints').textContent = (data.total_points_earned||0).toLocaleString();
+}
+
+async function loadMonthStats() {
+  const y = currentMonth.getFullYear();
+  const m = String(currentMonth.getMonth()+1).padStart(2,'0');
+  const monthYear = `${y}-${m}`;
+  const thaiMonths = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  document.getElementById('monthLabel').textContent = `${thaiMonths[currentMonth.getMonth()]} ${y+543}`;
+
+  const stats = await api(`/api/stats/monthly?month=${monthYear}`);
+
+  // Month summary
+  const monthContent = document.getElementById('monthStatsContent');
+  if (stats.length === 0) {
+    monthContent.innerHTML = '<div class="empty-state"><div class="empty-icon">📊</div><p>ยังไม่มีข้อมูลเดือนนี้</p></div>';
+    document.getElementById('subjectBars').innerHTML = '<div class="empty-state"><div class="empty-icon">📊</div><p>ยังไม่มีข้อมูล</p></div>';
+    document.getElementById('subjectAnalysis').innerHTML = '<div class="empty-state"><div class="empty-icon">📈</div><p>ทำข้อสอบก่อนเพื่อดูการวิเคราะห์</p></div>';
+    return;
+  }
+
+  const totalC = stats.reduce((a,s) => a+s.correct_count, 0);
+  const totalW = stats.reduce((a,s) => a+s.wrong_count, 0);
+  const totalAns = totalC + totalW;
+  const totalPts = stats.reduce((a,s) => a+s.points_earned, 0);
+  monthContent.innerHTML = `
+    <div class="stat-grid" style="grid-template-columns:1fr 1fr;gap:10px;">
+      <div class="stat-card card-sm"><div class="stat-icon">✅</div><div class="stat-num" style="font-size:1.3rem;color:var(--green);">${totalC}</div><div class="stat-label">ถูก</div></div>
+      <div class="stat-card card-sm"><div class="stat-icon">❌</div><div class="stat-num" style="font-size:1.3rem;color:var(--red);">${totalW}</div><div class="stat-label">ผิด</div></div>
+      <div class="stat-card card-sm"><div class="stat-icon">🎯</div><div class="stat-num" style="font-size:1.3rem;color:var(--primary);">${totalAns>0?Math.round(totalC/totalAns*100):0}%</div><div class="stat-label">แม่นยำ</div></div>
+      <div class="stat-card card-sm"><div class="stat-icon">🌟</div><div class="stat-num" style="font-size:1.3rem;color:var(--yellow);">${totalPts}</div><div class="stat-label">แต้ม</div></div>
+    </div>`;
+
+  // Subject bars
+  const barsEl = document.getElementById('subjectBars');
+  barsEl.innerHTML = `<div class="bar-chart">${stats.map(s => {
+    const acc = s.total_answered > 0 ? Math.round(s.correct_count/s.total_answered*100) : 0;
+    const color = acc >= 70 ? 'var(--green)' : acc >= 50 ? 'var(--yellow)' : 'var(--red)';
+    return `<div class="bar-row">
+      <div class="bar-label">${s.icon} ${s.subject_name}</div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${acc}%;background:${color};">
+          ${acc > 10 ? `<span class="bar-val">${acc}%</span>` : ''}
+        </div>
+      </div>
+      <div style="font-size:0.8rem;color:var(--text-muted);width:40px;text-align:right;">${acc}%</div>
+    </div>`;
+  }).join('')}</div>`;
+
+  // Analysis: weak vs strong
+  const sorted = [...stats].filter(s => s.total_answered >= 3).sort((a,b) => {
+    const aAcc = a.correct_count/a.total_answered;
+    const bAcc = b.correct_count/b.total_answered;
+    return aAcc - bAcc;
+  });
+  const analysisEl = document.getElementById('subjectAnalysis');
+  if (sorted.length === 0) {
+    analysisEl.innerHTML = '<div class="text-muted text-sm">ทำข้อสอบอย่างน้อย 3 ข้อต่อวิชา</div>';
+    return;
+  }
+  const weak = sorted.slice(0, 2);
+  const strong = sorted.slice(-2).reverse();
+  let html = '';
+  if (weak.length) {
+    html += '<div style="font-weight:700;font-size:0.88rem;color:var(--red);margin-bottom:8px;">⚠️ วิชาที่ควรปรับปรุง</div>';
+    html += weak.map(s => {
+      const acc = Math.round(s.correct_count/s.total_answered*100);
+      return `<div class="subject-stat-card" style="margin-bottom:10px;border-color:var(--red);">
+        <div class="subject-stat-header">
+          <span style="font-size:1.4rem;">${s.icon}</span>
+          <div>
+            <div style="font-weight:700;">${s.subject_name}</div>
+            <div class="text-sm text-muted">${s.total_answered} ข้อ • ถูก ${s.correct_count}</div>
+          </div>
+          <span class="weak-badge" style="margin-left:auto;">อ่อน</span>
+        </div>
+        <div class="acc-bar"><div class="acc-fill" style="width:${acc}%;background:var(--red);"></div></div>
+        <div class="text-sm" style="color:var(--red);font-weight:700;">${acc}% แม่นยำ</div>
+      </div>`;
+    }).join('');
+  }
+  if (strong.length) {
+    html += '<div style="font-weight:700;font-size:0.88rem;color:var(--green);margin-bottom:8px;margin-top:8px;">⭐ วิชาที่เก่ง</div>';
+    html += strong.map(s => {
+      const acc = Math.round(s.correct_count/s.total_answered*100);
+      return `<div class="subject-stat-card" style="margin-bottom:10px;border-color:var(--green);">
+        <div class="subject-stat-header">
+          <span style="font-size:1.4rem;">${s.icon}</span>
+          <div>
+            <div style="font-weight:700;">${s.subject_name}</div>
+            <div class="text-sm text-muted">${s.total_answered} ข้อ • ถูก ${s.correct_count}</div>
+          </div>
+          <span class="strong-badge" style="margin-left:auto;">เก่ง</span>
+        </div>
+        <div class="acc-bar"><div class="acc-fill" style="width:${acc}%;background:var(--green);"></div></div>
+        <div class="text-sm" style="color:var(--green);font-weight:700;">${acc}% แม่นยำ</div>
+      </div>`;
+    }).join('');
+  }
+  analysisEl.innerHTML = html;
+}
+
+function changeMonth(dir) {
+  currentMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + dir, 1);
+  loadMonthStats();
+}
+
+init();
+</script>
+</body>
+</html>

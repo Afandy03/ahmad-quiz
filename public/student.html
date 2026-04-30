@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>หน้าหลัก — ระบบข้อสอบ</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    /* ===== INFINITE MIND MAP ===== */
+    .mm-outer {
+      width: 100%;
+      height: 660px;
+      border-radius: var(--radius);
+      border: 1.5px solid #ddd8f0;
+      background: radial-gradient(ellipse at 50% 45%, #ffffff 0%, #f4f1fc 55%, #ede8f8 100%);
+      overflow: hidden;
+      cursor: grab;
+      position: relative;
+      user-select: none;
+      box-shadow: 0 4px 28px rgba(124,111,196,0.13);
+    }
+    .mm-outer.grabbing { cursor: grabbing; }
+
+    .mm-canvas {
+      position: absolute;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+
+    .mm-svg {
+      position: absolute;
+      left: -5000px; top: -5000px;
+      width: 10000px; height: 10000px;
+      pointer-events: none;
+      overflow: visible;
+    }
+
+    /* ===== NODES ===== */
+    .mm-node {
+      position: absolute;
+      transform: translate(-50%, -50%);
+    }
+
+    /* Root */
+    .mmn-root {
+      width: 130px; height: 130px;
+      border-radius: 50%;
+      background: linear-gradient(145deg, #7c6fc4, #a08ee8);
+      color: white;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      box-shadow: 0 6px 28px rgba(124,111,196,0.5), 0 0 0 8px rgba(124,111,196,0.14);
+      text-align: center;
+      font-weight: 700;
+      transition: transform 0.2s;
+      z-index: 10;
+    }
+    .mmn-root:hover { transform: scale(1.06); }
+    .mmn-root .r-icon { font-size: 2.4rem; line-height: 1; }
+    .mmn-root .r-title { font-size: 0.72rem; margin-top: 5px; opacity: 0.92; letter-spacing: 0.3px; }
+
+    /* Subject */
+    .mmn-subject {
+      width: 152px;
+      background: white;
+      border: 3px solid var(--col);
+      border-radius: 22px;
+      padding: 14px 12px 16px;
+      text-align: center;
+      cursor: pointer;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.10), 0 0 0 5px color-mix(in srgb, var(--col) 12%, transparent);
+      transition: transform 0.2s, box-shadow 0.2s;
+      position: relative;
+      z-index: 8;
+    }
+    .mmn-subject:hover {
+      transform: scale(1.08) translateY(-3px);
+      box-shadow: 0 10px 32px rgba(0,0,0,0.15), 0 0 0 6px color-mix(in srgb, var(--col) 18%, transparent);
+    }
+    .mmn-subject .s-icon { font-size: 2.2rem; margin-bottom: 6px; line-height: 1; }
+    .mmn-subject .s-name { font-size: 0.9rem; font-weight: 800; color: var(--col); }
+    .mmn-subject .s-count { font-size: 0.72rem; color: #999; margin-top: 3px; }
+    .mmn-subject .s-expand {
+      position: absolute;
+      bottom: -11px; left: 50%;
+      transform: translateX(-50%);
+      background: var(--col);
+      color: white;
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 3px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+
+    /* Quiz Set */
+    .mmn-set {
+      width: 136px;
+      background: white;
+      border: 2.5px solid var(--col);
+      border-radius: 16px;
+      padding: 10px 10px 13px;
+      text-align: center;
+      box-shadow: 0 3px 14px rgba(0,0,0,0.09);
+      transition: transform 0.2s, box-shadow 0.2s;
+      position: relative;
+      z-index: 6;
+    }
+    .mmn-set.available { cursor: pointer; }
+    .mmn-set.available:hover {
+      transform: scale(1.09) translateY(-3px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.14);
+      background: color-mix(in srgb, var(--col) 6%, white);
+    }
+    .mmn-set.cooldown {
+      filter: grayscale(0.5);
+      opacity: 0.72;
+      cursor: not-allowed;
+      border-style: dashed;
+      background: #f9f9fb;
+    }
+    .mmn-set.empty {
+      opacity: 0.45;
+      cursor: not-allowed;
+      border-color: #ccc;
+      border-style: dotted;
+    }
+    .mmn-set .set-name { font-size: 0.83rem; font-weight: 800; color: var(--col); margin-bottom: 3px; line-height: 1.3; }
+    .mmn-set .set-count { font-size: 0.72rem; color: #999; }
+    .mmn-set .set-status { margin-top: 8px; font-size: 0.7rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; display: inline-block; }
+    .mmn-set.available .set-status { background: var(--col); color: white; }
+    .mmn-set.cooldown .set-status { background: #e8e8ee; color: #777; }
+    .mmn-set.empty .set-status { background: #efefef; color: #bbb; }
+    .mmn-set .set-timer { font-size: 0.66rem; color: #999; margin-top: 4px; font-weight: 600; }
+
+    /* Pulse animation for available sets */
+    @keyframes setpulse {
+      0%,100% { box-shadow: 0 3px 14px rgba(0,0,0,0.09); }
+      50% { box-shadow: 0 5px 22px rgba(0,0,0,0.14), 0 0 0 4px color-mix(in srgb, var(--col) 22%, transparent); }
+    }
+    .mmn-set.available { animation: setpulse 2.8s infinite; }
+
+    /* ===== CONTROLS ===== */
+    .mm-controls {
+      position: absolute;
+      bottom: 14px; right: 14px;
+      display: flex; gap: 6px;
+      z-index: 50;
+    }
+    .mm-ctrl-btn {
+      width: 36px; height: 36px;
+      background: white;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      font-size: 1rem;
+      box-shadow: var(--shadow);
+      transition: all 0.18s;
+      color: var(--primary);
+      font-weight: 700;
+    }
+    .mm-ctrl-btn:hover { background: var(--primary-light); border-color: var(--primary); }
+
+    .mm-hint {
+      position: absolute;
+      bottom: 14px; left: 14px;
+      font-size: 0.72rem;
+      color: #bbb;
+      pointer-events: none;
+    }
+
+    /* ===== LEGEND ===== */
+    .mm-legend {
+      display: flex; gap: 16px; flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--text-muted); }
+    .legend-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+    .legend-dot.avail { background: var(--primary); }
+    .legend-dot.cool { background: #ccc; border: 1px dashed #aaa; }
+    .legend-dot.empty { background: #eee; border: 1px dotted #ccc; }
+
+    /* ===== STATS STRIP ===== */
+    .stats-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 18px; }
+    .strip-card { background: white; border-radius: var(--radius-sm); padding: 14px 16px; box-shadow: var(--shadow); border: 1px solid var(--border); text-align: center; }
+    .strip-card .s-val { font-size: 1.5rem; font-weight: 800; }
+    .strip-card .s-lbl { font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; }
+  </style>
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-text">🎓 ระบบข้อสอบ</div>
+      <div class="logo-sub">เตรียมสอบประจำจังหวัด</div>
+    </div>
+    <div class="sidebar-user">
+      <div class="user-avatar" id="userAvatar" style="background:#7c6fc4;">อ</div>
+      <div class="user-info">
+        <div class="name" id="userName">กำลังโหลด...</div>
+        <div class="pts">แต้ม: <span id="userPoints">0</span> 🌟</div>
+      </div>
+    </div>
+    <nav class="nav-section">
+      <div class="nav-label">เมนูหลัก</div>
+      <a class="nav-item active" href="/student.html"><span class="nav-icon">🏠</span><span>หน้าหลัก</span></a>
+      <a class="nav-item" href="/rewards.html"><span class="nav-icon">🎁</span><span>แลกของรางวัล</span></a>
+      <a class="nav-item" href="/leaderboard.html"><span class="nav-icon">🏆</span><span>อันดับ</span></a>
+      <a class="nav-item" href="/stats.html"><span class="nav-icon">📊</span><span>สถิติของฉัน</span></a>
+    </nav>
+    <div class="sidebar-bottom">
+      <button class="nav-item w-full btn" style="background:none;border:none;" onclick="logout()"><span class="nav-icon">🚪</span><span>ออกจากระบบ</span></button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="flex-between" style="margin-bottom:12px;">
+      <div>
+        <h1 style="font-size:1.4rem;font-weight:800;">สวัสดี, <span id="helloName">อะหมัด</span>! 👋</h1>
+        <p class="text-muted text-sm">คลิกชุดข้อสอบที่ต้องการทำ • ลากเพื่อเลื่อน • Scroll เพื่อซูม</p>
+      </div>
+      <div class="points-display">🌟 <span id="topPoints">0</span></div>
+    </div>
+
+    <!-- Legend -->
+    <div class="mm-legend">
+      <div class="legend-item"><div class="legend-dot avail"></div>พร้อมทำ</div>
+      <div class="legend-item"><div class="legend-dot cool"></div>คูลดาวน์ (รอ 24 ชม.)</div>
+      <div class="legend-item"><div class="legend-dot empty"></div>ยังไม่มีข้อสอบ</div>
+    </div>
+
+    <!-- Infinite Mind Map -->
+    <div class="mm-outer" id="mmOuter">
+      <div class="mm-canvas" id="mmCanvas">
+        <svg class="mm-svg" id="mmSvg"></svg>
+      </div>
+      <div class="mm-controls">
+        <div class="mm-ctrl-btn" onclick="mmZoom(1.2)" title="ซูมเข้า">＋</div>
+        <div class="mm-ctrl-btn" onclick="mmZoom(0.8)" title="ซูมออก">－</div>
+        <div class="mm-ctrl-btn" onclick="mmReset()" title="รีเซ็ต">⊙</div>
+      </div>
+      <div class="mm-hint">🖱️ ลาก = เลื่อน | Scroll = ซูม</div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-strip" id="statsStrip">
+      <div class="strip-card"><div class="s-val" id="ss0">—</div><div class="s-lbl">รอบที่ทำ</div></div>
+      <div class="strip-card"><div class="s-val" style="color:var(--green)" id="ss1">—</div><div class="s-lbl">ตอบถูก</div></div>
+      <div class="strip-card"><div class="s-val" style="color:var(--red)" id="ss2">—</div><div class="s-lbl">ตอบผิด</div></div>
+      <div class="strip-card"><div class="s-val" style="color:var(--yellow)" id="ss3">—</div><div class="s-lbl">แต้มสะสม</div></div>
+    </div>
+  </main>
+</div>
+
+<div id="toastWrap" class="toast-wrap"></div>
+
+<script src="/js/app.js"></script>
+<script>
+// ===== PAN & ZOOM ENGINE =====
+const outer = document.getElementById('mmOuter');
+const canvas = document.getElementById('mmCanvas');
+const svg = document.getElementById('mmSvg');
+
+let tx = 0, ty = 0, scale = 1;
+let dragging = false, dsx = 0, dsy = 0;
+
+function applyTransform() {
+  canvas.style.transform = `translate(${tx}px,${ty}px) scale(${scale})`;
+}
+
+function mmZoom(factor, mx, my) {
+  const rect = outer.getBoundingClientRect();
+  mx = mx ?? rect.width / 2;
+  my = my ?? rect.height / 2;
+  tx = mx + (tx - mx) * factor;
+  ty = my + (ty - my) * factor;
+  scale = Math.max(0.15, Math.min(4, scale * factor));
+  applyTransform();
+}
+
+function mmReset() {
+  const rect = outer.getBoundingClientRect();
+  tx = rect.width / 2;
+  ty = rect.height / 2;
+  scale = 1;
+  applyTransform();
+}
+
+// Mouse pan
+outer.addEventListener('mousedown', e => {
+  if (e.target.closest('.mmn-subject') || e.target.closest('.mmn-set') || e.target.closest('.mm-ctrl-btn')) return;
+  dragging = true; dsx = e.clientX - tx; dsy = e.clientY - ty;
+  outer.classList.add('grabbing');
+});
+window.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  tx = e.clientX - dsx; ty = e.clientY - dsy;
+  applyTransform();
+});
+window.addEventListener('mouseup', () => { dragging = false; outer.classList.remove('grabbing'); });
+
+// Wheel zoom
+outer.addEventListener('wheel', e => {
+  e.preventDefault();
+  const rect = outer.getBoundingClientRect();
+  mmZoom(e.deltaY > 0 ? 0.9 : 1.11, e.clientX - rect.left, e.clientY - rect.top);
+}, { passive: false });
+
+// Touch
+let t0 = null, pinchDist = 0;
+outer.addEventListener('touchstart', e => {
+  if (e.touches.length === 1) {
+    if (e.target.closest('.mmn-set') || e.target.closest('.mmn-subject')) return;
+    dragging = true;
+    dsx = e.touches[0].clientX - tx; dsy = e.touches[0].clientY - ty;
+  } else if (e.touches.length === 2) {
+    dragging = false;
+    pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+  }
+}, { passive: true });
+outer.addEventListener('touchmove', e => {
+  e.preventDefault();
+  if (e.touches.length === 1 && dragging) {
+    tx = e.touches[0].clientX - dsx; ty = e.touches[0].clientY - dsy;
+    applyTransform();
+  } else if (e.touches.length === 2) {
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    const rect = outer.getBoundingClientRect();
+    const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
+    const my = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
+    mmZoom(d / pinchDist, mx, my);
+    pinchDist = d;
+  }
+}, { passive: false });
+outer.addEventListener('touchend', () => { dragging = false; });
+
+// ===== NODE CREATION =====
+function createNode(x, y, innerHTML, className) {
+  const el = document.createElement('div');
+  el.className = `mm-node ${className || ''}`;
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  el.innerHTML = innerHTML;
+  canvas.appendChild(el);
+  return el;
+}
+
+// SVG origin offset — SVG left/top is shifted by -5000px so canvas (0,0) = SVG (5000,5000)
+const SVG_O = 5000;
+
+function createEdge(x1, y1, x2, y2, color, dash = '', w = 3, opacity = 0.78) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const dist = Math.hypot(dx, dy) || 1;
+  // Direction-aware bezier — control points follow radial angle
+  const ctrl = dist * 0.36;
+  const c1x = x1 + (dx / dist) * ctrl;
+  const c1y = y1 + (dy / dist) * ctrl;
+  const c2x = x2 - (dx / dist) * ctrl;
+  const c2y = y2 - (dy / dist) * ctrl;
+  // Offset all coordinates into SVG space
+  const O = SVG_O;
+  const d = `M${x1+O},${y1+O} C${c1x+O},${c1y+O} ${c2x+O},${c2y+O} ${x2+O},${y2+O}`;
+
+  // White shadow track behind the line so it pops on the gradient background
+  const shadow = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  shadow.setAttribute('d', d);
+  shadow.setAttribute('stroke', 'white');
+  shadow.setAttribute('stroke-width', w + 3);
+  shadow.setAttribute('fill', 'none');
+  shadow.setAttribute('stroke-linecap', 'round');
+  shadow.setAttribute('opacity', '0.7');
+  svg.appendChild(shadow);
+
+  // Colored line on top
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', d);
+  path.setAttribute('stroke', color);
+  path.setAttribute('stroke-width', w);
+  if (dash) path.setAttribute('stroke-dasharray', dash);
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke-linecap', 'round');
+  path.setAttribute('stroke-linejoin', 'round');
+  path.setAttribute('opacity', String(opacity));
+  svg.appendChild(path);
+}
+
+// ===== LAYOUT =====
+const SUB_R = 360;   // root → subject radius
+const SET_R = 210;   // subject → quiz set radius
+
+function buildMap(subjects) {
+  // Clear old nodes (keep svg)
+  Array.from(canvas.children).forEach(c => { if (c !== svg) c.remove(); });
+  svg.innerHTML = '';
+
+  // Root
+  createNode(0, 0, `
+    <div class="mmn-root">
+      <div class="r-icon">📚</div>
+      <div class="r-title">วิชาทั้งหมด</div>
+    </div>`, '');
+
+  const N = subjects.length;
+  subjects.forEach((subj, si) => {
+    const subAngle = N === 1 ? -Math.PI / 2 : (si / N) * 2 * Math.PI - Math.PI / 2;
+    const sx = Math.cos(subAngle) * SUB_R;
+    const sy = Math.sin(subAngle) * SUB_R;
+
+    // Edge: root → subject (solid, clearly visible)
+    createEdge(0, 0, sx, sy, subj.color, '', 3.5, 0.82);
+
+    // Subject node
+    const setCount = (subj.quiz_sets || []).length;
+    createNode(sx, sy, `
+      <div class="mmn-subject" style="--col:${subj.color};--bg-col:${subj.bg_color};">
+        <div class="s-icon">${subj.icon}</div>
+        <div class="s-name">${subj.name}</div>
+        <div class="s-count">${setCount} ชุด</div>
+        ${setCount > 0 ? `<div class="s-expand">${setCount} ชุด ↓</div>` : ''}
+      </div>`, '');
+
+    // Quiz set nodes
+    const sets = subj.quiz_sets || [];
+    const M = sets.length;
+    if (M === 0) return;
+
+    const spreadMax = Math.min(Math.PI * 0.85, M * 0.5);
+    const spread = M === 1 ? 0 : spreadMax;
+
+    sets.forEach((set, qi) => {
+      const frac = M === 1 ? 0.5 : qi / (M - 1);
+      const setAngle = subAngle - spread / 2 + frac * spread;
+      const qx = sx + Math.cos(setAngle) * SET_R;
+      const qy = sy + Math.sin(setAngle) * SET_R;
+
+      // Edge: subject → set (short dash, visible)
+      createEdge(sx, sy, qx, qy, subj.color, '7 4', 2.2, 0.65);
+
+      // Cooldown state
+      const onCooldown = set.cooldown_expires_at && new Date(set.cooldown_expires_at) > new Date();
+      const isEmpty = set.question_count === 0;
+      const stateClass = isEmpty ? 'empty' : onCooldown ? 'cooldown' : 'available';
+      const timeLeft = onCooldown ? getTimeLeft(set.cooldown_expires_at) : '';
+
+      let statusLabel = '';
+      if (isEmpty) statusLabel = 'ยังไม่มีข้อ';
+      else if (onCooldown) statusLabel = '⏰ คูลดาวน์';
+      else statusLabel = '▶ เริ่มทำ';
+
+      const clickAttr = stateClass === 'available'
+        ? `onclick="startSet(${set.id}, '${subj.name}', '${set.name}', ${set.question_count})"` : '';
+
+      createNode(qx, qy, `
+        <div class="mmn-set ${stateClass}" style="--col:${subj.color};--bg-col:${subj.bg_color};" ${clickAttr}>
+          <div class="set-name">${set.name}</div>
+          <div class="set-count">${set.question_count} ข้อ</div>
+          <div class="set-status">${statusLabel}</div>
+          ${onCooldown ? `<div class="set-timer">${timeLeft}</div>` : ''}
+        </div>`, '');
+    });
+  });
+}
+
+function getTimeLeft(iso) {
+  const diff = new Date(iso) - new Date();
+  if (diff <= 0) return '';
+  const h = Math.floor(diff / 3600000);
+  const m = Math.floor((diff % 3600000) / 60000);
+  return `อีก ${h}ช. ${m}น.`;
+}
+
+// ===== START QUIZ =====
+function startSet(setId, subjectName, setName, count) {
+  window.location.href = `/quiz.html?set=${setId}&name=${encodeURIComponent(subjectName + ' — ' + setName)}`;
+}
+
+// ===== INIT =====
+async function init() {
+  const user = await loadUserInfo();
+  if (!user) return;
+  document.getElementById('helloName').textContent = user.display_name;
+  document.getElementById('topPoints').textContent = user.points.toLocaleString();
+
+  const rect = outer.getBoundingClientRect();
+  tx = rect.width / 2; ty = rect.height / 2;
+  applyTransform();
+
+  try {
+    const subjects = await api('/api/mindmap');
+    if (!subjects || subjects.length === 0) {
+      document.getElementById('mmOuter').innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-muted);font-size:0.95rem;flex-direction:column;gap:12px;"><div style="font-size:3rem;">📚</div><p>ยังไม่มีวิชาในระบบ กรุณาติดต่อผู้ดูแล</p></div>';
+    } else {
+      buildMap(subjects);
+      // ตรวจสอบว่า canvas อยู่กลางจอถูกต้อง (กรณี layout ยังไม่สมบูรณ์ตอน init)
+      requestAnimationFrame(() => {
+        const rect = outer.getBoundingClientRect();
+        if (rect.width > 0) { tx = rect.width / 2; ty = rect.height / 2; applyTransform(); }
+      });
+    }
+  } catch(e) {
+    console.error('mindmap error:', e);
+    document.getElementById('mmOuter').innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--red);font-size:0.9rem;flex-direction:column;gap:10px;"><div style="font-size:2.5rem;">⚠️</div><p>โหลดแผนที่ไม่สำเร็จ กรุณารีเฟรชหน้า</p></div>';
+    toast('ไม่สามารถโหลดข้อมูลได้ กรุณาเข้าสู่ระบบใหม่', 'error');
+  }
+
+  try {
+    const overview = await api('/api/stats/overview');
+    document.getElementById('ss0').textContent = overview.totalSessions;
+    document.getElementById('ss1').textContent = overview.totalCorrect;
+    document.getElementById('ss2').textContent = overview.totalWrong;
+    document.getElementById('ss3').textContent = (overview.total_points_earned || 0).toLocaleString();
+  } catch(e) {}
+
+  // Refresh cooldown timers every minute
+  setInterval(() => {
+    document.querySelectorAll('.mmn-set.cooldown .set-timer').forEach(el => {
+      // Timer text updates but full refresh happens on page reload
+    });
+  }, 60000);
+}
+
+init();
+</script>
+</body>
+</html>
